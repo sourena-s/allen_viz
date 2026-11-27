@@ -16,7 +16,7 @@
     --glass-hover: rgba(255, 255, 255, 0.12);
     --edge: rgba(255, 255, 255, 0.14);
     --ink: #f1f3f5;
-    --muted: rgba(236, 240, 244, 0.62);
+    --muted: rgba(236, 240, 244, 0.74);
     --frost: #e3e8ee;
     --track: rgba(255, 255, 255, 0.2);
     --field: rgba(255, 255, 255, 0.08);
@@ -41,13 +41,28 @@
     position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: 16px;
     width: 268px; max-width: calc(100vw - 32px); max-height: calc(100% - 32px); overflow-y: auto;
     border-radius: 16px; padding: 18px; box-sizing: border-box;
-    display: flex; flex-direction: column; gap: 18px;
+    display: flex; flex-direction: column; gap: 14px;
     scrollbar-width: thin; scrollbar-color: var(--track) transparent;
   }
   h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
   .sub { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
   .group { display: flex; flex-direction: column; gap: 8px; }
   .label { font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+  /* Section titles keep the small caps; the label of a single control reads as a sentence */
+  label.label { font-size: 11.5px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .panel > .group > .label:first-child, .fold > summary .label { color: var(--ink); opacity: .86; }
+  /* A hairline over each section; the analyses fold away under their titles (open ones are remembered) */
+  .panel > .group, .folds { border-top: 1px solid var(--edge); padding-top: 14px; }
+  .folds { padding-top: 0; border-bottom: 1px solid var(--edge); }
+  .panel > .folds + .group { border-top: 0; padding-top: 0; }   /* the folds' own closing line stands in */
+  .fold + .fold { border-top: 1px solid var(--edge); }
+  .fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 2px 11px 0; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary::after { content: ""; flex: none; width: 6px; height: 6px; margin-right: 3px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+  .fold[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
+  .fold > summary:hover .label, .fold[open] > summary .label { opacity: 1; }
+  .fold > summary:focus-visible { outline: 1.5px solid var(--frost); outline-offset: 2px; border-radius: 4px; }
+  .fold > .group { padding-bottom: 14px; }
   .row { display: flex; align-items: center; gap: 10px; min-height: 22px; }
   .row label { flex: 1; cursor: pointer; }
   .count { font: 11.5px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -90,7 +105,7 @@
   html body.phone .view-corner button { padding: 7px 0; font-size: 12px; }
   body.phone .view-corner { grid-template-columns: repeat(6, 30px); top: calc(var(--sy) + var(--ss) - 38px); }
   html body .ribbon-head input.gene-box { padding: 1px 6px; }
-  body.phone .ribbon-head input.gene-box { width: auto; flex: 1 1 0; min-width: 7ch; font-size: 16px; }   /* takes the room left in the row */
+  body.phone .ribbon-head input.gene-box { width: auto; max-width: none; flex: 1 1 0; min-width: 7ch; font-size: 16px; }   /* takes the room left in the row */
   body.phone .ribbon-head { flex-wrap: nowrap; gap: 6px; }
   body.phone .ribbon-head .zsym input[type=range] { width: 52px; min-width: 0; }
   body.phone .ribbon-head .corr-btn { padding-left: 5px; padding-right: 5px; }
@@ -165,6 +180,9 @@
     display: flex; flex-direction: column;
   }
   #ribbon[hidden] { display: none; }
+  /* Controls are dragged and swiped, never selected as text (a swipe on the ribbon used to select the page) */
+  #ribbon, .view-corner, .mesh-corner, .edge-rail, .panel-toggle, #help-btn, #ribbon-bar, .sheet-handle, #comp-pop .cw-head { -webkit-user-select: none; user-select: none; }
+  #ribbon input { -webkit-user-select: text; user-select: text; }
   .ribbon-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; min-width: 0; }
   .ribbon-head .title { font-weight: 600; }
   /* Gene box: looks like the ribbon's title, editable */
@@ -216,6 +234,7 @@
   #sub-progress { width: 100%; height: 8px; }
   #sub-progress[hidden] { display: none; }
   #sub-note { font-size: 11.5px; color: var(--muted); }
+  body.phone #sub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* larger images on a narrow screen */
   #sub-grid a.ph { text-decoration: none; }
   #sub-grid .sub-stat { color: #ffd600; }
   #sub-grid .sub-pct { position: relative; height: 14px; margin-top: 4px; background: rgba(255,255,255,0.35); border-radius: 2px; overflow: hidden; }
@@ -255,6 +274,7 @@
   #comp-pop .cw-tile:hover { outline: 2px solid #fff; outline-offset: -1px; }
   #comp-pop .cw-tile { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 3px; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,0.85), 0 0 1px #000; font: 11px var(--mono); }
   #comp-pop .cw-tile b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #comp-pop .cw-tile.light { color: #1d2126; text-shadow: none; }   /* pale tiles (weights near zero): dark lettering */
   body.phone #comp-pop .cw-body { grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 8px; }
   body.phone #comp-pop .cw-tiles { grid-template-columns: 1fr; }
   /* "What's this?" help, after Windows 95/98: a bevelled grey ? button; in help mode the pointer becomes the
@@ -281,7 +301,7 @@
   html body .ribbon-head input.gene-box { border-radius: 4px; }
   html .ribbon-head .gene-box { caret-color: #fff; }
   html .ribbon-head .gene-box {
-    font: 600 13px var(--sans); color: var(--ink); width: 8ch; padding: 1px 6px; margin: -2px 0 -2px -6px;
+    font: 600 13px var(--sans); color: var(--ink); width: var(--gw, 8ch); max-width: 34vw; padding: 1px 6px; margin: -2px 0 -2px -6px;
     border: 1px solid transparent; border-radius: 4px; background: transparent;
   }
   html .ribbon-head .gene-box:hover { border-color: var(--edge); }
@@ -332,6 +352,7 @@
   #ribbon-orient .restore, #ribbon-orient[aria-pressed=true] .max { display: none; }
   #ribbon-orient[aria-pressed=true] .restore { display: inline; }
   #ribbon-upright[aria-pressed=true] { background: rgba(255, 255, 255, 0.22); }
+  body:not(.phone) #ribbon-upright { display: none; }   /* on a desktop it is the same view as Maximise */
   /* Panel sections: small caps label above each control, hairlines between sections */
   /* Surface toggles in the square's bottom-right corner, styled like the view buttons */
   .mesh-corner {
@@ -362,6 +383,15 @@
   }
   #busy[hidden] { display: none; }
   #busy { flex-direction: column; align-items: stretch; min-width: 220px; }
+  /* Background work (packing the donors for the next visit): a small note in the view's top left corner
+     (clear of the view and surface buttons), under the controls sheet, instead of the notice over the brain */
+  #busy.quiet {
+    z-index: 2; left: calc(var(--sx) + 8px); top: calc(var(--sy) + 8px); transform: none;
+    min-width: 0; padding: 5px 10px 6px; gap: 4px; border-radius: 6px; font-size: 11px; background: rgba(46, 51, 58, 0.7); box-shadow: none; pointer-events: none;
+  }
+  #busy.quiet .busy-row { gap: 6px; }
+  #busy.quiet .spinner { width: 9px; height: 9px; border-width: 1.5px; }
+  #busy.quiet .busy-bar { height: 2px; }
   .busy-row { display: flex; align-items: center; gap: 10px; }
   .busy-bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
   .busy-bar > div { height: 100%; width: 0; background: #fff; transition: width .15s; }
@@ -396,7 +426,8 @@
     transform-origin: top left; transform: rotate(90deg); padding: 12px 14px;
   }
   html body.ribbon-full #readout, html body.ribbon-full .panel-toggle, html body.ribbon-full .edge-rail { display: none; }
-  .ribbon-names.multi { width: auto; max-width: 118px; padding-right: 8px; padding-left: 5px; }
+  .ribbon-names.multi { width: auto; max-width: 164px; padding-right: 8px; padding-left: 5px; }   /* room for a value and a probe name */
+  body.phone .ribbon-names.multi { max-width: 124px; }
   .ribbon-names:not(.multi) { margin-right: 8px; }
   .rname.chosen { box-shadow: inset 0 1.5px #ffe600, inset 0 -1.5px #ffe600, inset 1.5px 0 #ffe600; margin: 0 -8px 0 -5px; padding: 0 8px 0 5px; }
   .rgene { flex: 0 1 auto; min-width: 0; font: 9.5px var(--mono); color: var(--muted); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -418,6 +449,11 @@
   .ribbon-axis > div { cursor: pointer; pointer-events: auto; }
   .ribbon-axis .on { color: #fff !important; background: rgba(255, 255, 255, 0.22); border-radius: 2px; }
   #ribbon-canvas { display: block; cursor: pointer; position: sticky; top: 28px; }
+  /* No rows yet: what to do next (load the data, then name a gene) */
+  .ribbon-empty { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 4px 2px 2px; font-size: 11.5px; color: var(--ink); }
+  .ribbon-empty[hidden] { display: none; }
+  body.phone .ribbon-empty { font-size: 13px; }
+  body.phone .ribbon-empty .corr-btn { height: 30px; padding: 0 10px; }
   #ribbon-tip {
     position: fixed; z-index: 7; pointer-events: none; border-radius: 8px; padding: 7px 10px;
     left: calc(var(--sx) + 8px) !important; top: calc(var(--sy) + 8px) !important;
@@ -432,6 +468,9 @@
     border-radius: 4px; color: var(--ink); background: var(--sheet); overflow-y: auto;
   }
   #legal-dialog::backdrop { background: rgba(20, 28, 38, 0.3); }
+  /* Opaque, so the title bar (with its close button) can stay in view over the scrolling text */
+  #legal-dialog { background: #474c54; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .legal-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -18px -20px 0; padding: 9px 10px 9px 20px; background: #474c54; border-bottom: 1px solid var(--edge); }
   #sc-dialog, #sub-dialog {
     width: min(980px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); box-sizing: border-box; padding: 0;
     border-radius: 4px; color: var(--ink); background: #3a3f46; border: 1px solid #555; overflow: auto;
@@ -440,6 +479,10 @@
   .sc-form { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 14px 16px; }
   .sc-head { display: flex; align-items: center; gap: 10px; }
   .sc-head h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
+  /* The window's own buttons sit at its top right corner: beside the toggles on a desktop, on the gene box's line on a phone */
+  #sc-dialog .sc-head { align-items: flex-start; position: relative; }
+  .sc-tools { display: flex; flex: none; gap: 2px; margin-left: auto; }
+  body.phone #sc-dialog .sc-tools { position: absolute; top: -4px; right: -6px; }
   .sc-toggle { flex: none; font-size: 12px; }
   .sc-zr { align-self: flex-start; }
   .sc-detail-row { flex: 1; gap: 6px; font-size: 11.5px; }
@@ -467,6 +510,9 @@
   .sc-add-lbl { display: none; flex: none; font: 600 14px var(--sans); color: var(--ink); width: 22px; height: 22px; line-height: 20px; margin-right: 4px; text-align: center; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 5px; cursor: pointer; }
   body.phone .sc-add-lbl { display: inline-block; }
   body.phone .ribbon-head .sc-add-lbl { width: 30px; height: 30px; line-height: 28px; align-self: center; }
+  /* The cells window's gene box on a phone: 16px text (smaller text makes iOS zoom the page on focus) and touch-sized */
+  body.phone #sc-gene { font-size: 16px; height: 30px; width: 8.5ch; }
+  body.phone #sc-dialog .sc-add-lbl { width: 30px; height: 30px; line-height: 28px; }
   #rib-add:checked + label,
   #sc-add:checked + label { background: #ffd600; color: #222; border-color: #ffd600; }
   #sc-coexp:checked + label, #sc-diff:checked + label { background: #ffd600; color: #222; border-color: #ffd600; font-weight: 600; }
@@ -561,6 +607,10 @@
   .rname .re-name { font-size: 11px; margin-left: 3px; white-space: nowrap; }
   .rib-editbar { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #ffd600; margin-left: 8px; }
   .rib-editbar[hidden] { display: none; }
+  /* Phone: the cells window's instructions on their own line, the buttons under them (not a narrow column beside them) */
+  body.phone #sc-editbar { display: flex; flex-wrap: wrap; row-gap: 6px; margin-left: 0; }
+  body.phone #sc-editbar .eb-text { flex: 1 1 100%; }
+  body.phone .sc-zrow { flex-wrap: wrap; row-gap: 4px; }
   #sc-png[aria-pressed="true"], #ribbon-png[aria-pressed="true"] { background: #ffd600; color: #222; }
   .sc-zpop { position: absolute; z-index: 6; left: 0; top: calc(100% + 6px); padding: 8px 10px; border-radius: 6px; background: #22262b; border: 1px solid var(--edge); box-shadow: 0 6px 20px rgba(0,0,0,0.5); white-space: nowrap; }
   .sc-zpop[hidden] { display: none; }
@@ -650,8 +700,9 @@
   body.phone .panel {
     z-index: 4; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none;
     max-height: min(78dvh, 78vh); border-radius: 22px 22px 0 0; border-bottom: 0;
-    padding: 0 18px calc(22px + env(safe-area-inset-bottom, 0px)); gap: 22px;
-    overscroll-behavior: contain; background: var(--sheet);
+    padding: 0 18px calc(22px + env(safe-area-inset-bottom, 0px)); gap: 16px;
+    /* opaque (the sheet's colour over the dimmed page), so nothing scrolling under the sticky handle shows through it */
+    overscroll-behavior: contain; background: #484d55; -webkit-backdrop-filter: none; backdrop-filter: none;
     transform: translateY(105%); visibility: hidden;
     transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .28s;
   }
@@ -667,6 +718,10 @@
   body.phone h1 { font-size: 18px; }
   body.phone .sub { font-size: 13.5px; }
   body.phone .label { font-size: 11.5px; }
+  body.phone label.label { font-size: 13.5px; }
+  body.phone .panel > .group { padding-top: 16px; }
+  body.phone .fold > summary { padding: 15px 2px 15px 0; }   /* a full-height touch target */
+  body.phone .fold > .group { padding-bottom: 16px; }
   body.phone .hint, body.phone .count { font-size: 13px; }
   body.phone .group { gap: 10px; }
   body.phone .row { min-height: 44px; gap: 12px; }
@@ -687,13 +742,17 @@
   body.phone .probe-list .name { font-size: 14px; }
 
   body.phone #readout {
-    top: calc(10px + env(safe-area-inset-top, 0px)); bottom: auto; left: 62px; right: 10px; max-width: none; min-height: 44px; box-sizing: border-box;
+    top: calc(10px + env(safe-area-inset-top, 0px)); bottom: auto; left: 94px; right: 10px; max-width: none; min-height: 44px; box-sizing: border-box;   /* right of the menu and ? buttons */
     padding: 9px 13px; border-radius: 4px;
   }
   body.phone #readout .meta { font-size: 12px; }
   body.phone.panel-open #readout, body.phone.panel-open #ribbon { display: none; }
 
   body.phone #ribbon { left: 8px; right: 8px; padding: 8px; }
+  /* A phone held sideways (body.wide, from layoutStage): the ribbon beside the view at the screen's height,
+     the selected sample's name over the view only */
+  body.phone.wide #ribbon { left: var(--rl, 8px); }
+  body.phone.wide #readout { right: calc(100vw - var(--rl, 100vw) + 8px); }
   body.phone .ribbon-head { flex-wrap: wrap; row-gap: 6px; align-items: center; }   /* the right-side tools wrap to a second line rather than leave the screen */
   body.phone #expr-clear { display: none; }
   body.phone .rname input[type=checkbox], body.phone .ribbon-donors input[type=checkbox] { width: 20px; height: 12px; }
@@ -737,7 +796,7 @@
 })();
 </script>
 
-<div id="stage"></div>
+<div id="stage" data-tip="The brain with every sample as a dot. Drag to turn it, scroll or pinch to zoom, right-drag or two fingers to pan; click a dot to select that sample; a click on empty space deselects it, or starts and stops the slow turn"></div>
 
 <div id="scrim" aria-hidden="true"></div>
 <aside class="panel glass" id="panel">
@@ -754,24 +813,24 @@
     <div class="row" hidden><span class="swatch mesh-swatch" style="background:#8a9099"></span><input type="checkbox" id="show-brain" checked><label for="show-brain">Pial</label></div>
     <div class="row" hidden><input type="checkbox" id="show-hippocampus" checked><label for="show-hippocampus">Hippocampus</label></div>
     <div class="row" hidden><input type="checkbox" id="show-amygdala" checked><label for="show-amygdala">Amygdala</label></div>
-    <div class="row"><span class="swatch mesh-swatch" style="background:transparent"></span><input type="checkbox" id="mirror"><label for="mirror">Mirror hemispheres</label></div>
+    <div class="row" data-tip="Draw the right hemisphere's samples mirrored onto the left, so every donor's samples sit on one side"><span class="swatch mesh-swatch" style="background:transparent"></span><input type="checkbox" id="mirror"><label for="mirror">Mirror hemispheres</label></div>
     <div class="slider-pair">
-      <div><label class="label" for="opacity">Surface opacity</label>
+      <div data-tip="How solid the brain surface is drawn over the samples"><label class="label" for="opacity">Surface opacity</label>
         <input type="range" id="opacity" min="0" max="0.6" step="0.01" value="0.05"></div>
-      <div><label class="label" for="point-size">Point size</label>
+      <div data-tip="Size of the sample dots"><label class="label" for="point-size">Point size</label>
         <input type="range" id="point-size" min="1" max="12" step="0.1" value="5.5"></div>
     </div>
   </div>
 
-  <div class="group">
-    <span class="label" id="cut-label" hidden>Cut</span>
-    <div hidden><input type="checkbox" id="cut-axial" data-cut="axial"><input type="checkbox" id="cut-coronal" data-cut="coronal"><input type="checkbox" id="cut-sagittal" data-cut="sagittal"></div>
+  <div hidden><input type="checkbox" id="cut-axial" data-cut="axial"><input type="checkbox" id="cut-coronal" data-cut="coronal"><input type="checkbox" id="cut-sagittal" data-cut="sagittal"></div>
+  <div class="group" id="cut-group" hidden>
+    <span class="label" id="cut-label">Cut</span>
     <div class="group" id="cut-controls" hidden>
       <input type="range" id="cut-pos" min="-70" max="85" step="1" value="20" hidden>
-      <div class="row"><input type="checkbox" id="cut-band"><label for="cut-band">Only samples near the cut</label></div>
-      <div class="row"><input type="checkbox" id="cut-interp"><label for="cut-interp">Interpolated expression on the slice</label></div>
+      <div class="row" data-tip="Show only the samples within the slab around the cut plane (otherwise every sample on the kept side)"><input type="checkbox" id="cut-band"><label for="cut-band">Only samples near the cut</label></div>
+      <div class="row" data-tip="Colour the slice with the chosen gene's z-score, interpolated from the samples near the plane"><input type="checkbox" id="cut-interp"><label for="cut-interp">Interpolated expression on the slice</label></div>
       <span class="hint" id="cut-interp-note" hidden></span>
-      <div class="group" id="band-controls">
+      <div class="group" id="band-controls" data-tip="How far from the cut plane a sample may lie and still be shown">
         <label class="label" for="cut-tol">Slab around the cut <span class="count" id="cut-tol-value"></span></label>
         <input type="range" id="cut-tol" min="1" max="10" step="1" value="3">
       </div>
@@ -780,24 +839,24 @@
 
   <div class="group">
     <span class="label">Donors</span>
-    <div id="legend"></div>
+    <div id="legend" data-tip="Show or hide each donor's samples on the brain (age, sex and number of samples beside it)"></div>
   </div>
 
   <div class="group">
     <span class="label">Gene expression</span>
     <span class="hint">Download the donors from the Allen Institute, or choose a donor's MicroarrayExpression.csv and Probes.csv (or its .zip); the donor is recognised from its number of samples. Files are read on this device only.</span>
     <div class="expr-buttons">
-      <button class="text-button" id="dl-open" type="button">Download donor data…</button>
-      <button class="text-button" id="dl-load" type="button" hidden>Load saved donors</button>
-      <label class="file-button" for="expr-files">Choose files…</label>
+      <button class="text-button" id="dl-open" type="button" title="Download every donor's files from the Allen Institute (0.5 to 1 GB each) into a folder you choose, unzip and load them; where the browser has no folder access, ordinary downloads start instead">Download donor data…</button>
+      <button class="text-button" id="dl-load" type="button" hidden title="Load the donors already unzipped (or packed) in the folder chosen on an earlier visit">Load saved donors</button>
+      <label class="file-button" for="expr-files" title="Load one donor from this device: its MicroarrayExpression.csv with Probes.csv, or the donor's .zip">Choose files…</label>
     </div>
     <input type="file" id="expr-files" multiple accept=".csv,.txt,.gz,.zip" hidden>
-    <button class="text-button" id="pack-btn" type="button" hidden>Pack loaded donors for fast loading</button>
+    <button class="text-button" id="pack-btn" type="button" hidden title="Write the loaded donors into one compact file in the data folder; later visits load it in seconds instead of reading the CSV files">Pack loaded donors for fast loading</button>
     <div class="progress" id="expr-progress" hidden><div></div></div>
     <div id="expr-list" class="hint"></div>
     <div class="group" id="expr-gene-controls" hidden>
-      <div class="row"><input type="checkbox" id="size-by-z" checked><label for="size-by-z">Scale point size by z-score</label></div>
-      <div class="row"><input type="checkbox" id="z-filter"><label for="z-filter">Hide samples by z-score</label></div>
+      <div class="row" data-tip="Draw samples larger the higher their z-score: twice the size at the top of the colour range, half at the bottom"><input type="checkbox" id="size-by-z" checked><label for="size-by-z">Scale point size by z-score</label></div>
+      <div class="row" data-tip="Hide the samples whose z-score for the chosen gene is on the wrong side of a threshold"><input type="checkbox" id="z-filter"><label for="z-filter">Hide samples by z-score</label></div>
       <div class="group" id="z-filter-controls" hidden>
         <label class="label" for="z-filter-mode">Show only samples with</label>
         <select id="z-filter-mode">
@@ -822,66 +881,78 @@
         <div class="scale-labels"><span id="scale-lo"></span><span id="scale-mid"></span><span id="scale-hi"></span></div>
         <span class="hint" id="scale-note"></span>
       </div>
-      <button class="text-button" id="expr-clear" type="button">Clear colouring</button>
+      <button class="text-button" id="expr-clear" type="button" title="Remove the gene: samples back to one colour, the ribbon emptied">Clear colouring</button>
     </div>
   </div>
 
-  <div class="group" id="diff-group">
-    <span class="label">Differential expression</span>
-    <label class="label" for="diff-target">Target structure</label>
-    <input type="text" id="diff-target" placeholder="e.g. hippocampus or CA1" autocomplete="off" spellcheck="false">
-    <label class="label" for="diff-bg">Background</label>
-    <input type="text" id="diff-bg" placeholder="any region: brain, cerebral cortex, cerebellum, CA1…" autocomplete="off" spellcheck="false">
-    <datalist id="diff-structures"></datalist>
-    <button class="text-button" id="diff-run" type="button">Find genes higher in target</button>
-    <span class="hint" id="diff-note">Load donor data first. Structures follow the Allen Human Brain Atlas ontology.</span>
-  </div>
+  <div class="folds">
+  <details class="fold" id="diff-group">
+    <summary title="Genes more expressed in a target structure than in a background structure"><span class="label">Differential expression</span></summary>
+    <div class="group">
+      <label class="label" for="diff-target">Target structure</label>
+      <input type="text" id="diff-target" placeholder="e.g. hippocampus or CA1" autocomplete="off" spellcheck="false">
+      <label class="label" for="diff-bg">Background</label>
+      <input type="text" id="diff-bg" placeholder="e.g. brain, cerebellum or CA3" autocomplete="off" spellcheck="false">
+      <datalist id="diff-structures"></datalist>
+      <button class="text-button" id="diff-run" type="button" title="Rank the genes by how much higher their mean z-score is in the target than in the background; the top 100 fill the ribbon">Find genes higher in target</button>
+      <span class="hint" id="diff-note">Load donor data first. Structures follow the Allen Human Brain Atlas ontology.</span>
+    </div>
+  </details>
 
-  <div class="group" id="hsub-group">
-    <span class="label">Hippocampal subfield markers</span>
-    <label class="label" for="hsub-target">Subfield (compared with the other hippocampal subfields only)</label>
-    <select id="hsub-target"><option value="CA1">CA1</option><option value="CA2">CA2</option><option value="CA3">CA3</option><option value="CA4">CA4</option><option value="DG">Dentate gyrus</option><option value="S">Subiculum</option></select>
-    <button class="text-button" id="hsub-run" type="button">Find subfield markers</button>
-    <span class="hint" id="hsub-note">Load donor data first. Markers: genes higher (A+) or lower (B−) in the subfield than in every other subfield, and A+ B− pairs.</span>
-  </div>
+  <details class="fold" id="hsub-group">
+    <summary title="Genes that set one hippocampal subfield apart from the other subfields"><span class="label">Hippocampal subfield markers</span></summary>
+    <div class="group">
+      <label class="label" for="hsub-target">Subfield</label>
+      <select id="hsub-target"><option value="CA1">CA1</option><option value="CA2">CA2</option><option value="CA3">CA3</option><option value="CA4">CA4</option><option value="DG">Dentate gyrus</option><option value="S">Subiculum</option></select>
+      <button class="text-button" id="hsub-run" type="button" title="Rank the genes by their margin over every other hippocampal subfield (and list those lower than every other subfield)">Find subfield markers</button>
+      <span class="hint" id="hsub-note">Load donor data first. Markers: genes higher (A+) or lower (B−) in the subfield than in every other hippocampal subfield, and A+ B− pairs.</span>
+    </div>
+  </details>
 
-  <div class="group" id="long-group">
-    <span class="label">Long genes</span>
-    <label class="label" for="long-n">Number of longest protein-coding genes</label>
-    <input type="text" id="long-n" value="1000" inputmode="numeric" autocomplete="off">
-    <div class="row"><input type="checkbox" id="long-hipp"><label for="long-hipp">Sort by hippocampal z-score</label></div>
-    <button class="text-button" id="long-run" type="button">Show longest genes</button>
-    <span class="hint" id="long-note">Lengths: GRCh38 gene spans from NCBI RefSeq, protein-coding genes as approved by HGNC. Rows are sorted by length, longest first.</span>
-  </div>
+  <details class="fold" id="long-group">
+    <summary title="The longest protein-coding genes as ribbon rows"><span class="label">Long genes</span></summary>
+    <div class="group">
+      <label class="label" for="long-n">Number of longest protein-coding genes</label>
+      <input type="text" id="long-n" value="1000" inputmode="numeric" autocomplete="off">
+      <div class="row"><input type="checkbox" id="long-hipp"><label for="long-hipp">Sort by hippocampal z-score</label></div>
+      <button class="text-button" id="long-run" type="button" title="Every probe of the longest protein-coding genes as ribbon rows, labelled with the gene length in Mb">Show longest genes</button>
+      <span class="hint" id="long-note">Lengths: GRCh38 gene spans from NCBI RefSeq, protein-coding genes as approved by HGNC. Rows are sorted by length, longest first.</span>
+    </div>
+  </details>
 
-  <div class="group" id="comp-group">
-    <span class="label">PCA / ICA of long genes</span>
-    <div class="row"><input type="checkbox" id="comp-repair"><label for="comp-repair">Use the DNA repair genes instead (294)</label></div>
-    <label class="label" for="comp-len">Minimum gene length (kb)</label>
-    <input type="text" id="comp-len" value="500" inputmode="decimal" autocomplete="off">
-    <span class="hint" id="comp-count"></span>
-    <label class="label" for="comp-k">Components (dimensions: one, or several for ICA, e.g. 5, 10, 20)</label>
-    <input type="text" id="comp-k" value="10" inputmode="text" autocomplete="off">
-    <button class="text-button" id="comp-run" type="button">Run PCA and ICA</button>
-    <span class="hint" id="comp-note">Every protein-coding gene at least this long is included (mean of its probes, z-scored within each donor). PCA, then FastICA on the same number of whitened components; each component becomes a ribbon row (PC1…, IC1…) of sample scores.</span>
-  </div>
+  <details class="fold" id="comp-group">
+    <summary title="Principal and independent components of the long genes (or the DNA repair genes) across all samples"><span class="label">PCA / ICA of long genes</span></summary>
+    <div class="group">
+      <div class="row"><input type="checkbox" id="comp-repair"><label for="comp-repair">Use the DNA repair genes instead (294)</label></div>
+      <label class="label" for="comp-len">Minimum gene length (kb)</label>
+      <input type="text" id="comp-len" value="500" inputmode="decimal" autocomplete="off">
+      <span class="hint" id="comp-count"></span>
+      <label class="label" for="comp-k">Components (one number, or several for ICA: 5, 10, 20)</label>
+      <input type="text" id="comp-k" value="10" inputmode="text" autocomplete="off">
+      <button class="text-button" id="comp-run" type="button" title="Principal and independent components of these genes over all loaded samples; each component becomes a ribbon row, and its Weights button lists its genes">Run PCA and ICA</button>
+      <span class="hint" id="comp-note">Every protein-coding gene at least this long is included (mean of its probes, z-scored within each donor). PCA, then FastICA on the same number of whitened components; each component becomes a ribbon row (PC1…, IC1…) of sample scores.</span>
+    </div>
+  </details>
 
-  <div class="group" id="repair-group">
-    <span class="label">DNA repair genes</span>
-    <button class="text-button" id="repair-run" type="button">Retrieve DNA repair</button>
-    <span class="hint" id="repair-note">294 DNA repair genes: the ALGEBRA repair map (225, with RPA as RPA1–3, DDX19 and SLX1 as their A and B paralogues) extended with further repair, R-loop, chromatin and repair-linked neurodegeneration genes (28 groups): every Allen probe of them as a row, ordered so probes with similar expression across the brain sit together.</span>
+  <details class="fold" id="repair-group">
+    <summary title="Every Allen probe of 294 DNA repair genes, ordered by similarity of expression"><span class="label">DNA repair genes</span></summary>
+    <div class="group">
+      <button class="text-button" id="repair-run" type="button" title="Every Allen probe of the 294 DNA repair genes as ribbon rows, ordered so similar expression patterns sit together">Retrieve DNA repair</button>
+      <span class="hint" id="repair-note">294 DNA repair genes: the ALGEBRA repair map (225, with RPA as RPA1–3, DDX19 and SLX1 as their A and B paralogues) extended with further repair, R-loop, chromatin and repair-linked neurodegeneration genes (28 groups): every Allen probe of them as a row, ordered so probes with similar expression across the brain sit together.</span>
+    </div>
+  </details>
   </div>
 
   <div class="group">
     <span class="hint" id="controls-hint">Drag to rotate · middle- or right-drag to pan · scroll to zoom</span>
-    <button class="text-button" id="legal-open" type="button">Data sources &amp; disclaimer</button>
+    <button class="text-button" id="legal-open" type="button" title="Where the data come from, their licences, and the disclaimer">Data sources &amp; disclaimer</button>
   </div>
 </aside>
 
 <div class="mesh-corner" role="group" aria-label="Surfaces">
-  <button type="button" data-mesh="show-brain" aria-pressed="true" aria-label="Pial surface">Pial</button>
-  <button type="button" data-mesh="show-hippocampus" aria-pressed="true" aria-label="Hippocampus">Hipp</button>
-  <button type="button" data-mesh="show-amygdala" aria-pressed="true" aria-label="Amygdala">Amyg</button>
+  <button type="button" data-mesh="show-brain" aria-pressed="true" aria-label="Pial surface" title="Show or hide the brain's outer (pial) surface">Pial</button>
+  <button type="button" data-mesh="show-hippocampus" aria-pressed="true" aria-label="Hippocampus" title="Show or hide the hippocampus surfaces">Hipp</button>
+  <button type="button" data-mesh="show-amygdala" aria-pressed="true" aria-label="Amygdala" title="Show or hide the amygdala surfaces">Amyg</button>
 </div>
 <button id="resume-load" type="button" hidden></button>
 <div id="busy" hidden role="status"><div class="busy-row"><span class="spinner"></span><span id="busy-text">Loading…</span></div><div class="busy-bar"><div id="busy-fill"></div></div></div>
@@ -891,7 +962,7 @@
       <button data-view="S" title="Superior">S</button><button data-view="I" title="Inferior">I</button>
 </div>
 
-<button class="panel-toggle glass" id="panel-toggle" aria-expanded="false" aria-controls="panel" aria-label="Controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<button class="panel-toggle glass" id="panel-toggle" aria-expanded="false" aria-controls="panel" aria-label="Controls" title="Open the controls: surfaces, donors, loading the data, and the analyses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 
 <section id="ribbon" class="glass" hidden aria-label="Expression z-score of every sample, one row per probe">
   <div class="ribbon-head">
@@ -912,17 +983,18 @@
     <div class="ribbon-names" id="ribbon-names"></div>
     <div class="ribbon-scroll">
       <div class="ribbon-axis" id="ribbon-axis"></div>
-      <canvas id="ribbon-canvas"></canvas>
+      <canvas id="ribbon-canvas" data-tip="One column per sample (grouped by structure, then donor), one row per probe, coloured by z-score. Click a cell to select its sample and show that row on the brain; scroll or pinch to zoom, double-click to fit"></canvas>
       <div id="ribbon-spacer"></div>
+      <div id="ribbon-empty" class="ribbon-empty" hidden><span></span><button type="button" class="corr-btn" id="ribbon-load" title="Open the controls at Gene expression, to download or choose the Allen donor files">Load donor data…</button></div>
     </div>
   </div>
 </section>
 <div id="ribbon-tip" hidden></div>
 <ul class="suggestions" id="gene-suggestions" role="listbox" hidden></ul>
 <button id="ribbon-bar" type="button" hidden aria-label="Show the ribbon" title="Show the ribbon"></button>
-<div class="edge-rail v left" data-rail="coronal" role="slider" tabindex="0" aria-label="Coronal cut (y)" aria-orientation="vertical"><div class="rail-track"></div><div class="rail-thumb"><span></span></div></div>
-<div class="edge-rail v right" data-rail="axial" role="slider" tabindex="0" aria-label="Axial cut (z)" aria-orientation="vertical"><div class="rail-track"></div><div class="rail-thumb"><span></span></div></div>
-<div class="edge-rail h" data-rail="sagittal" role="slider" tabindex="0" aria-label="Sagittal cut (x)" aria-orientation="horizontal"><div class="rail-track"></div><div class="rail-thumb"><span></span></div></div>
+<div class="edge-rail v left" data-rail="coronal" role="slider" tabindex="0" data-tip="Coronal cut: drag to cut the brain at that plane and show the MRI slice; a tap switches the cut on or off" aria-label="Coronal cut (y)" aria-orientation="vertical"><div class="rail-track"></div><div class="rail-thumb"><span></span></div></div>
+<div class="edge-rail v right" data-rail="axial" role="slider" tabindex="0" data-tip="Axial cut: drag to cut the brain at that plane and show the MRI slice; a tap switches the cut on or off" aria-label="Axial cut (z)" aria-orientation="vertical"><div class="rail-track"></div><div class="rail-thumb"><span></span></div></div>
+<div class="edge-rail h" data-rail="sagittal" role="slider" tabindex="0" data-tip="Sagittal cut: drag to cut the brain at that plane and show the MRI slice; a tap switches the cut on or off" aria-label="Sagittal cut (x)" aria-orientation="horizontal"><div class="rail-track"></div><div class="rail-thumb"><span></span></div></div>
 
 <button type="button" id="help-btn" aria-pressed="false" title="What's this? Press, then point at (or tap) any button or control to see what it does">?</button>
 <div id="help-tip" role="tooltip" hidden></div>
@@ -933,35 +1005,36 @@
       <div class="row sc-toggle sc-detail-row"><span class="sc-tg"><input type="checkbox" id="sc-add" autocomplete="off"><label for="sc-add" class="sc-add-lbl" title="Add the gene typed in the box as more columns (as Ctrl+Enter); the box empties once it is added" aria-label="Add genes as columns">+</label><input type="text" id="sc-gene" class="gene-box" placeholder="Gene" aria-label="Gene shown in the cells window" autocomplete="off" spellcheck="false" title="Show another gene (Enter), or add it as more columns (Ctrl+Enter): a name, or with * for several (rad* starts with, *rad ends with, *rad* contains); co-expression and differential results stay"><button type="button" class="rb-btn sc-zbtn" id="sc-zbtn" aria-expanded="false" title="Colour range of the Allen z-scores" aria-label="Allen colour range"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2.2"/><circle cx="15" cy="16" r="2.2"/></svg></button><span class="sc-zpop" id="sc-zpop" hidden><label class="zsym sc-zr zvert" title="Colour range of the Allen z-scores: from minus to plus this value">Allen z
       <input type="range" id="sc-zr" min="0.5" max="6" step="0.1" value="2" aria-label="Allen colour range, z"><span id="sc-zr-val" class="rm-value">±2.0</span></label></span></span><span class="sc-break"></span><span class="sc-seg" role="radiogroup" aria-label="Rows"><button type="button" data-v="custom" role="radio" title="Limbic: hippocampal neurons (reclustered, labelled by markers), other hippocampal cells, parahippocampal gyrus and amygdala, dissections">Limbic</button><button type="button" data-v="siletti" role="radio" title="Siletti clusters">Siletti</button><button type="button" data-v="hpa" role="radio" title="Protein Atlas brain clusters (its neuronal and non-neuronal clusters), each nucleus assigned by marker-gene correlation"><span class="full">Protein Atlas</span><span class="short">P. Atlas</span></button><button type="button" data-v="brain" role="radio" title="Whole brain: every Siletti supercluster in each brain region (all 105 dissections: cortex, hippocampus, amygdala, basal nuclei, thalamus, hypothalamus, midbrain, pons, medulla, cerebellum, spinal cord)">Brain</button><button type="button" data-v="ncx" role="radio" title="Neocortex: every Siletti supercluster in each neocortical area (frontal, insular, cingulate, parietal, temporal, occipital dissections; entorhinal, perirhinal, parahippocampal, retrosplenial and prostriata left out as not isocortex)"><span class="full">Neocortex</span><span class="short">Ctx</span></button><button type="button" data-v="ncxcl" role="radio" title="Neocortex clusters: all neocortical dissections pooled, a row per Siletti cluster (fine cell types), grouped by supercluster"><span class="full">Ncx clusters</span><span class="short">Ctx cl.</span></button></span><span hidden><input type="checkbox" id="sc-detail" autocomplete="off"></span><span hidden><input type="checkbox" id="sc-custom" autocomplete="off" checked></span><span hidden><input type="checkbox" id="sc-brain" autocomplete="off"></span><span hidden><input type="checkbox" id="sc-ncx" autocomplete="off"></span><span hidden><input type="checkbox" id="sc-ncxcl" autocomplete="off"></span><span hidden><input type="checkbox" id="sc-hpa" autocomplete="off"></span><span class="sc-acts"><span class="sc-seg sc-gseg" role="radiogroup" aria-label="Squares"><button type="button" data-g="raw" role="radio" aria-checked="true" title="Raw count: mean raw counts per nucleus (amounts per cell)">Raw<br>(count)</button><button type="button" data-g="cell" role="radio" aria-checked="false" title="Cell norm: counts per 10k (each nucleus divided by its own total: the share of the cell's RNA)">Cell norm.<br>(CP10k)</button><button type="button" data-g="brain" role="radio" aria-checked="false" title="Brain &amp; Cell norm. (CP10k): each nucleus's counts per 10k over its own donor's whole-brain mean counts per 10k, averaged over the row; Allen colours on log2 of that fold">Brain &amp; Cell norm.<br>(CP10k)</button></span><span class="sc-tg"><input type="checkbox" id="sc-diff" autocomplete="off"><label for="sc-diff" id="sc-diff-lbl" title="Click rows: once yellow (foreground), again blue (background), again clear. Then calculate: the 200 genes most raised in the foreground relative to the background appear as columns on the right">Diff.</label><button type="button" class="corr-btn" id="sc-diffraw" hidden title="Raw differential (flow-cytometry-like): ranks genes by mean raw counts per nucleus (not divided by each nucleus's total), yellow vs blue rows">Calc. raw</button></span><span class="sc-tg"><input type="checkbox" id="sc-coexp" autocomplete="off"><label for="sc-coexp" title="Co-expression: press, click rows to select them (yellow; none selected means all rows of this view), then press Calc: the genes whose mean expression across those rows correlates best with this gene appear on the right (r after the name)">Co-exp.</label></span><button type="button" class="corr-btn" id="sc-clear" title="Clear: remove every gene column (the searched gene, added genes, co-expressed and differential genes) and the marked rows; the row names stay">Clear</button><span class="sc-tg"><button type="button" class="corr-btn" id="sc-diff-run" hidden title="Rank the genes for the yellow (foreground) vs blue (background) rows">Calculate</button><button type="button" class="corr-btn" id="sc-diff-sub" hidden title="Subcellular location images (Human Protein Atlas) of the differential genes">Subcel.</button></span></span></div>
 
+      <span class="sc-tools">
       <button class="rb-btn sc-zb" type="button" id="sc-zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
       <button class="rb-btn sc-zb" type="button" id="sc-zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
       <button class="rb-btn" type="button" id="sc-png" aria-label="Save as PNG" title="Save the table as a PNG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg></button>
       <button class="rb-btn sc-help-btn" type="button" id="sc-help-btn" aria-expanded="false" aria-controls="sc-help" title="What the rows, columns and colours show; sources">?</button>
       <button class="rb-btn" type="button" id="sc-max" aria-pressed="false" aria-label="Maximise" title="Maximise / restore">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="max" d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/><path class="restore" d="M4 14h6v6M20 10h-6V4M14 10l6.5-6.5M10 14l-6.5 6.5"/></svg></button>
-      <button class="rb-btn" value="close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <button class="rb-btn" value="close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>
 
     <div class="sc-zrow">
-<span id="sc-editbar" class="rib-editbar" hidden>Figure: click a gene bar to include or leave out its columns, drag it to move them; other columns: tick, select and move <button type="button" class="corr-btn" id="sc-mvl" title="Move the selected column left">◀</button><button type="button" class="corr-btn" id="sc-mvr" title="Move the selected column right">▶</button><button type="button" class="corr-btn" id="sc-save">Save PNG</button><button type="button" class="corr-btn" id="sc-done">Done</button></span><span id="sc-status" class="sc-status"></span></div>
+<span id="sc-editbar" class="rib-editbar" hidden><span class="eb-text">Figure: click a gene bar to include or leave out its columns, drag it to move them; other columns: tick, select and move</span> <button type="button" class="corr-btn" id="sc-mvl" title="Move the selected column left">◀</button><button type="button" class="corr-btn" id="sc-mvr" title="Move the selected column right">▶</button><button type="button" class="corr-btn" id="sc-save">Save PNG</button><button type="button" class="corr-btn" id="sc-done">Done</button></span><span id="sc-status" class="sc-status"></span></div>
     <div id="sc-histleg" class="sc-histleg"></div>
     <div id="sc-plot"></div>
     <div class="sc-legend" id="sc-legend"></div>
     <div id="sc-help" class="sc-help" hidden>
     <p class="sub" id="sc-sub"></p>
-    <p class="sub sc-cite">Single-nucleus RNA-seq of adult human brain: Siletti K. et al. (2023) Transcriptomic diversity of cell types across the adult human brain. <i>Science</i> 382, eadd7046 (CC BY 4.0), via CELLxGENE Census. Rows are dissections, columns Siletti's superclusters; groups under 30 nuclei are left out.</p>
+    <p class="sub sc-cite">Single-nucleus RNA-seq of adult human brain: Siletti K. et al. (2023) Transcriptomic diversity of cell types across the adult human brain. <i>Science</i> 382, eadd7046 (CC BY 4.0), via CELLxGENE Census. Rows with fewer than 30 nuclei are left out.</p>
     </div>
   </form>
 </dialog>
 <dialog id="sub-dialog" class="sc-like" aria-labelledby="sub-title">
   <form method="dialog" class="sc-form">
-    <div class="sc-head"><h2 id="sub-title">Subcellular location</h2><button class="corr-btn" value="close">close</button></div>
+    <div class="sc-head"><h2 id="sub-title">Subcellular location</h2><button class="rb-btn" value="close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <progress id="sub-progress" value="0" max="1"></progress><div id="sub-note" class="sub"></div>
     <div id="sub-grid"></div>
   </form>
 </dialog>
 <dialog id="legal-dialog" class="glass" aria-labelledby="legal-title">
   <form method="dialog" class="legal">
-    <h2 id="legal-title">Data sources and attribution</h2>
+    <div class="legal-head"><h2 id="legal-title">Data sources and attribution</h2><button class="rb-btn" value="close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p>Gene-expression data displayed on this website are from the Allen Human Brain Atlas, Allen Institute for Brain Science: microarray measurements of gene expression across the adult human brain.</p>
     <p class="cite">Hawrylycz MJ, Lein ES, Guillozet-Bongaarts AL, et al. (2012). An anatomically comprehensive atlas of the adult human transcriptome. <i>Nature</i>, 489, 391–399. <a href="https://doi.org/10.1038/nature11405" target="_blank" rel="noopener">doi:10.1038/nature11405</a></p>
     <p class="cite">© 2010 Allen Institute for Brain Science. Allen Human Brain Atlas. Available from: <a href="https://human.brain-map.org/" target="_blank" rel="noopener">human.brain-map.org</a></p>
@@ -1762,6 +1835,7 @@ document.getElementById("cut-interp").addEventListener("change", updateCut);
 function updateCut() {
   const cut = activeCut(), pos = +cutSlider.value, tol = +tolSlider.value;
   document.getElementById("cut-controls").hidden = !cut;
+  document.getElementById("cut-group").hidden = !cut;   // the section and its title only while a cut is on
   placeRails();
   const note = document.getElementById("cut-interp-note");
   note.hidden = !document.getElementById("cut-interp").checked || colouringActive();
@@ -1933,6 +2007,18 @@ const endDrag = e => {
 };
 sheetHandle.addEventListener("pointerup", endDrag);
 sheetHandle.addEventListener("pointercancel", endDrag);
+// The analysis sections fold away under their titles; the ones left open are remembered
+{
+  const folds = [...document.querySelectorAll(".fold")];
+  let open = [];
+  try { open = JSON.parse(localStorage.getItem("allen-folds") ?? "[]"); } catch { /* no storage: all closed */ }
+  for (const f of folds) {
+    if (Array.isArray(open) && open.includes(f.id)) f.open = true;
+    f.addEventListener("toggle", () => {
+      try { localStorage.setItem("allen-folds", JSON.stringify(folds.filter(x => x.open).map(x => x.id))); } catch { /* private mode */ }
+    });
+  }
+}
 applyLayout();
 
 // ---------------------------------------------------------------- gene expression
@@ -2133,6 +2219,7 @@ function setBusy(text, frac, task = "main") {
   if (text) busyTasks.set(task, { text, frac }); else busyTasks.delete(task);
   const shown = busyTasks.get("main") ?? busyTasks.get("pack");
   $e("busy").hidden = !shown;
+  $e("busy").classList.toggle("quiet", !busyTasks.has("main"));   // background packing alone: the small corner note
   if (!shown) return;
   ({ text, frac } = shown);
   $e("busy-text").textContent = text;
@@ -2197,6 +2284,7 @@ async function loadExpressionFilesNow(files, donor) {
     $e("gene-input").placeholder = expr.bySymbol.size ? "Gene" : "Probe id";
     buildSearchIndex();
     $e("expr-gene-controls").hidden = false;
+    dataReadyHints();
     renderRibbon();
     if (colouringActive() || boxQuery()) onGeneChosen();   // include the new donor
   } catch (err) {
@@ -2206,6 +2294,17 @@ async function loadExpressionFilesNow(files, donor) {
   }
 }
 
+// Once donor data is in, the analyses' notes no longer ask for it, and an open PCA section counts its genes
+function dataReadyHints() {
+  for (const id of ["diff-note", "hsub-note"]) $e(id).textContent = $e(id).textContent.replace(/^Load donor data first\.\s*/, "");
+  if ($e("comp-group").open) compCount();
+}
+// The ribbon's "Load donor data…" (shown while there is none): the controls, at Gene expression
+$e("ribbon-load").addEventListener("click", () => {
+  if (document.body.classList.contains("phone")) setPanelOpen(true);
+  $e("dl-open").scrollIntoView({ block: "center", behavior: "smooth" });
+  $e("dl-open").focus({ preventScroll: true });
+});
 function showLoadedStatus() {
   $e("pack-btn").hidden = !(hasFsAccess && dataDir && expr.byDonor.size);
   setExprStatus([
@@ -2222,6 +2321,8 @@ const MAX_GROUP_PROBES = 64;   // probes listed for a "PREFIX*" search (the note
 // Allen symbols starting with the prefix, plus Allen genes whose current official (HGNC)
 // symbol starts with it (found on Enter, see hgncPrefixMatches), sorted by current name
 const shownName = sym => expr.currentName?.get(sym) ?? sym;
+// An array probe the Allen annotation gives no gene: its "gene symbol" is the probe's own name
+const isProbeName = sym => /^(A_\d+_P\d+|CUST_\d+_PI\d+)$/.test(sym ?? "");
 const symbolsStarting = prefix => {
   const p = prefix.toUpperCase();
   // Once the HGNC table is in, only Allen symbols that are still official count by their own name
@@ -2547,6 +2648,8 @@ const zScale = z => 2 ** rangePosition(z);
 function showProbeBox(query, ids) {
   expr.gene = query;
   expr.chosen = new Set(ids.slice(0, 1));   // one probe at a time: the first row to start
+  ribbon.gRange = new Map(); ribbon.activeGroup = null;   // new rows: one colour range again, no per-gene bars left over from added rows
+  ribbonCanvas.parentElement.scrollTop = 0;   // and from their first row, wherever the last list was scrolled to
   updateCellsButton();
 }
 const chosenProbes = () => [...(expr.chosen ?? [])];
@@ -2936,7 +3039,7 @@ async function writePack(dir = dataDir) {
   const handle = await dir.getFileHandle(PACK_NAME, { create: true });
   const out = await handle.createWritable(), total = offset;
   try {
-    setBusy("Packing donors…", 0, "pack");
+    setBusy("Saving for faster loading…", 0, "pack");
     await out.write(pre);
     const CHUNK = 2000;
     let done = 0;
@@ -2954,7 +3057,7 @@ async function writePack(dir = dataDir) {
         });
         await out.write(q);
         done += q.byteLength;
-        setBusy(`Packing donors… ${Math.round(done / 1e6)} of ${Math.round(total / 1e6)} MB`, done / total, "pack");
+        setBusy(`Saving for faster loading… ${Math.round(done / 1e6)} of ${Math.round(total / 1e6)} MB`, done / total, "pack");
       }
     }
     await out.close();
@@ -3042,6 +3145,7 @@ async function loadPack(dir = dataDir) {
   $e("gene-input").placeholder = "Gene";
   buildSearchIndex();
   $e("expr-gene-controls").hidden = false;
+  dataReadyHints();
   renderRibbon();
   if (colouringActive() || boxQuery()) onGeneChosen();
   return true;
@@ -3320,6 +3424,10 @@ function renderRibbon() {
   if (!ribbon.built) buildRibbon();
   ribbon.rows = colouringActive() ? ribbonRows() : [];
   ribbon.multiGene = !!expr.corr || new Set(ribbon.rows.map(r => symbolOf(r.id))).size > 1;
+  // Nothing to show yet: say what to do next
+  $e("ribbon-empty").hidden = ribbon.rows.length > 0;
+  $e("ribbon-empty").firstElementChild.textContent = expr.byDonor.size ? "Type a gene or probe name in the box above and press Enter: PROX1, or RBFOX* for every gene starting with it." : "No expression data loaded yet.";
+  $e("ribbon-load").hidden = expr.byDonor.size > 0;
   $e("ribbon-names").classList.toggle("multi", ribbon.multiGene);
   if (document.activeElement !== searchBox && expr.gene && !expr.corr?.keep) searchBox.value = expr.gene;
   syncGeneBox();
@@ -3346,7 +3454,7 @@ function renderRibbon() {
       if (!ribbon.multiGene) row.append(Object.assign(document.createElement("span"), { className: "re-name", textContent: r.name }));
     }
     const rv = expr.corr?.r.get(r.id);
-    if (ribbon.multiGene) row.append(Object.assign(document.createElement("span"), { className: "rgene", title: "GeneCards / Protein Atlas", textContent: `${rv != null ? `${rv.toFixed(2)} ` : ""}${shownName(symbolOf(r.id) ?? "")}` }));
+    if (ribbon.multiGene) row.append(Object.assign(document.createElement("span"), { className: "rgene", title: isProbeName(symbolOf(r.id)) ? "An array probe without a gene in the Allen annotation" : "GeneCards / Protein Atlas", textContent: `${rv != null ? `${rv.toFixed(2)} ` : ""}${shownName(symbolOf(r.id) ?? "")}` }));
     if (row.lastChild?.className === "rgene") {
       if (expr.compIds?.includes(r.id)) row.lastChild.classList.add("comp");   // a PCA / ICA component: no gene menu
       else row.lastChild.dataset.symbol = symbolOf(r.id) ?? "";
@@ -3409,13 +3517,16 @@ document.body.append(geneMenu);
 function openGeneMenu(symbol, anchor) {
   const q = encodeURIComponent(shownName(symbol));
   const link = (text, href) => Object.assign(document.createElement("a"), { textContent: text, href, target: "_blank", rel: "noopener" });
+  // A probe the Allen annotation gives no gene (its "symbol" is the probe's own name) has no gene pages
+  const unnamed = isProbeName(symbol);
   geneMenu.replaceChildren(
     Object.assign(document.createElement("div"), { className: "gm-title", textContent: symbol }),
-    link("Open in GeneCards", `https://www.genecards.org/cgi-bin/carddisp.pl?gene=${q}`),
-    link("Open in Protein Atlas", `https://www.proteinatlas.org/search/${q}`),
-    Object.assign(document.createElement("div"), { className: "gm-hpa", textContent: "Subcellular location: looking up…" }));
+    ...(unnamed ? [Object.assign(document.createElement("div"), { className: "gm-hpa", textContent: "An array probe without a gene in the Allen annotation (non-RefSeq), so there are no gene pages to open." })] : [
+      link("Open in GeneCards", `https://www.genecards.org/cgi-bin/carddisp.pl?gene=${q}`),
+      link("Open in Protein Atlas", `https://www.proteinatlas.org/search/${q}`),
+      Object.assign(document.createElement("div"), { className: "gm-hpa", textContent: "Subcellular location: looking up…" })]));
   geneMenu.hidden = false;
-  showSubcellular(symbol);
+  if (!unnamed) showSubcellular(symbol);
   const a = anchor.getBoundingClientRect();
   geneMenu.style.left = `${Math.min(a.left, innerWidth - geneMenu.offsetWidth - 8)}px`;
   geneMenu.style.top = `${Math.min(a.bottom + 4, innerHeight - geneMenu.offsetHeight - 8)}px`;
@@ -3776,7 +3887,8 @@ function applyRibbonOrientation() {
   const full = document.body.classList.contains("ribbon-full"), upright = full && document.body.classList.contains("ribbon-upright");
   if (!full) document.body.classList.remove("ribbon-upright");
   // Upright: the whole screen as it is held, never turned
-  document.body.classList.toggle("ribbon-rot", full && !upright && innerHeight > innerWidth);
+  // (only a phone held upright is turned: a tall desktop window keeps the ribbon as it is)
+  document.body.classList.toggle("ribbon-rot", full && !upright && document.body.classList.contains("phone") && innerHeight > innerWidth);
   $e("ribbon-orient").setAttribute("aria-label", full && !upright ? "Restore the ribbon" : "Maximise the ribbon");
   $e("ribbon-orient").setAttribute("aria-pressed", full && !upright);
   $e("ribbon-upright").setAttribute("aria-pressed", upright);
@@ -3848,9 +3960,13 @@ function setRibbonMin(min) {
 }
 // The gene box shows the Allen symbol; a name found through an alias is noted in its tooltip
 function syncGeneBox() {
-  if (document.activeElement === searchBox || !expr.gene || expr.corr?.keep) return;   // corr / differential lists leave the box empty
-  searchBox.value = shownName(expr.gene);   // the current official name
+  if (!(document.activeElement === searchBox || !expr.gene || expr.corr?.keep)) searchBox.value = shownName(expr.gene);   // the current official name (corr / differential lists leave the box empty)
+  fitGeneBox();
 }
+// The box is as wide as its text (a gene, or a list's title such as "DNA repair genes"), within limits;
+// on phones it takes the room left in its row instead
+function fitGeneBox() { searchBox.style.setProperty("--gw", `${Math.min(26, Math.max(8, searchBox.value.length + 2))}ch`); }
+searchBox.addEventListener("input", fitGeneBox);
 // While the box is active, a gene found through an alias shows what was searched
 const aliasTip = Object.assign(document.createElement("div"), { id: "alias-tip", hidden: true });
 document.body.append(aliasTip);
@@ -3883,6 +3999,7 @@ searchBox.addEventListener("input", () => (aliasTip.hidden = true));
     const dy = e.clientY - start.y, dx = Math.abs(e.clientX - start.x);
     if (document.body.classList.contains("ribbon-rot") ? -(e.clientX - start.x) > 50 && Math.abs(dy) < 50 : dy > 50 && dx < dy) {
       start = null;
+      getSelection()?.removeAllRanges();   // a mouse swipe must not leave page text selected
       setRibbonMin(true);
     }
   });
@@ -4043,6 +4160,11 @@ function showCompWeights(id) {
   const head = Object.assign(document.createElement("div"), { className: "cw-head" });
   head.append(Object.assign(document.createElement("div"), { className: "cw-title", textContent: title }),
     Object.assign(document.createElement("button"), { type: "button", className: "cw-x", textContent: "✕ Close", title: "Close (Esc)", onclick: closeCompWeights }));
+  // A tile's colour for its weight; dark lettering on the pale tiles near zero
+  const paint = (t, v) => {
+    const c = ribbonColour(v / mx * 2), [r, g, b] = c.match(/\d+/g).map(Number);
+    t.style.background = c; t.classList.toggle("light", 0.299 * r + 0.587 * g + 0.114 * b > 150);
+  };
   const side = (list, label) => {
     const col = Object.assign(document.createElement("div"), { className: "cw-side" });
     const tiles = Object.assign(document.createElement("div"), { className: "cw-tiles" });
@@ -4053,7 +4175,7 @@ function showCompWeights(id) {
       for (; shown < end; shown++) {
         const g = list[shown], t = Object.assign(document.createElement("div"), { className: "cw-tile", title: `${names[g]}: r = ${w[g].toFixed(3)} (click: GeneCards / Protein Atlas)` });
         t.dataset.symbol = names[g];
-        t.style.background = ribbonColour(w[g] / mx * 2);
+        paint(t, w[g]);
         t.append(Object.assign(document.createElement("b"), { textContent: names[g] }), Object.assign(document.createElement("span"), { textContent: `${w[g] >= 0 ? "+" : "−"}${Math.abs(w[g]).toFixed(2)}` }));
         frag.append(t);
       }
@@ -4093,7 +4215,7 @@ function showCompWeights(id) {
         for (; shown < end; shown++) {
           const g = list[shown], mine = paths.get(names[g].toUpperCase()) ?? new Set();
           const t = Object.assign(document.createElement("div"), { className: "cw-tile", title: `${names[g]}: r = ${w[g].toFixed(3)} (click: GeneCards / Protein Atlas)` });
-          t.dataset.symbol = names[g]; t.style.background = ribbonColour(w[g] / mx * 2);
+          t.dataset.symbol = names[g]; paint(t, w[g]);
           t.append(Object.assign(document.createElement("b"), { textContent: names[g] }), Object.assign(document.createElement("span"), { textContent: `${w[g] >= 0 ? "+" : "−"}${Math.abs(w[g]).toFixed(2)}` }));
           t.dataset.r = shown;
           frag.append(t, ...cols.map((q, k) => { const c = Object.assign(document.createElement("div"), { className: `cw-mc${mine.has(q) ? " on" : ""}`, title: mine.has(q) ? `${names[g]} · ${REPAIR_PATHWAYS[q]}` : "" }); c.dataset.r = shown; c.dataset.c = k; if (sel?.c != null && +sel.c === k) c.classList.add("hl"); return c; }));
@@ -5049,7 +5171,20 @@ async function renderCellTypes() {
     });
   }
   { const st = marking ? `Differential: ${diff.note}` : scView.coMarking ? "Co-expression: click rows to select them (yellow), again to clear; then press Calc (none selected: all rows of this view)." : ""; $e("sc-status").textContent = st; $e("sc-status").title = st; }
-  $e("sc-sub").textContent = `${scView.hpa ? "Protein Atlas brain clusters (c-numbers as on proteinatlas.org: brain neurons, and non-neuronal clusters marked so), each nucleus of these dissections assigned to the cluster whose expression profile it correlates with best over ~1,450 marker genes (an approximation of the Protein Atlas assignment), grouped by cell type, in c-number order. " : ""}${scView.hpa ? "Rows" : detailed ? "Siletti clusters, grouped by subfield (canonical markers) or cell class, sorted by share expressing" : "Hippocampal subfields by canonical markers (CA1: FIBCD1/FNDC1; CA2: RGS14; subiculum: PCP4 or FN1 without PROX1; CA3: HS3ST4; DG: PROX1; a cluster counts as positive when half its nuclei express the gene, in that order), other cell classes per region"}, then each dissection (all its nuclei; dissections mix neighbouring fields). The subiculum has no cluster or canonical marker of its own in these data (its nuclei fall into CA1-type clusters), so it appears only as a dissection row. Colour: mean expression of ${scView.g.name} in counts per 10k (linear, no log), from pale (lowest row) to red (highest row), square area likewise, stretched separately for the by-markers rows and the by-dissection rows; co-expressed columns each over their own range. Bars: nuclei (grey, linear) and those expressing the gene (green).${detailed ? " Allen: the probe highlighted in the ribbon, every sample of the Allen structures matching each subfield, class or dissection (the ribbon turned on its side, its colours), from your loaded donors." : " Allen: mean z of the probe highlighted in the ribbon in each marker subfield's Allen structures, in the ribbon's colours."}${detailed ? " Hover a cluster for where it was dissected." : ""} (Ex) excitatory, (In) inhibitory.`;
+  {
+    // What this view's rows are, then what the marks show (in the ? note over the table)
+    const ncxcl = scView.brain && $e("sc-ncxcl").checked, ncx = scView.brain && $e("sc-ncx").checked, dis = "then each dissection (all its nuclei; dissections mix neighbouring fields)";
+    const what = ncxcl ? "Neocortex clusters: all 25 neocortical dissections pooled. First the excitatory clusters grouped by cortical layer (marker rules: click that title), then a row per Siletti cluster under its supercluster."
+      : ncx ? "Neocortex: every Siletti supercluster in each lobe (its neocortical dissections pooled; entorhinal, perirhinal, parahippocampal, retrosplenial and prostriata left out as not isocortex)."
+      : scView.brain ? "Whole brain: every Siletti supercluster in each of 12 brain regions (all 105 dissections, pooled per region)."
+      : scView.hpa ? "Protein Atlas brain clusters (c-numbers as on proteinatlas.org: brain neurons, and non-neuronal clusters marked so), each nucleus of these dissections assigned to the cluster whose expression profile it correlates with best over ~1,450 marker genes (an approximation of the Protein Atlas assignment), grouped by cell type, in c-number order. Rows, " + dis + "."
+      : detailed ? "Siletti clusters, grouped by subfield (canonical markers) or cell class, sorted by share expressing, " + dis + ". The subiculum has no cluster or canonical marker of its own in these data (its nuclei fall into CA1-type clusters), so it appears only as a dissection row."
+      : scView.cu ? "Limbic: the hippocampal neurons reclustered here and labelled by marker rules (CA1, CA2, CA3, subiculum, dentate granule; click the title \"Hippocampal neurons\" for the rules), the other cell classes of the hippocampus, of the parahippocampal gyrus and of the amygdala, " + dis + "."
+      : "Hippocampal subfields by canonical markers (CA1: FIBCD1/FNDC1; CA2: RGS14; subiculum: PCP4 or FN1 without PROX1; CA3: HS3ST4; DG: PROX1; a cluster counts as positive when half its nuclei express the gene, in that order), other cell classes per region, " + dis + ".";
+    const colour = scView.glyphMode === "brain" ? `Squares: ${scView.g.name} in the row over its whole-brain level (each nucleus's counts per 10k over its own donor's whole-brain mean), as log2 in the Allen colours.`
+      : `Squares: mean ${SC_UNIT()} of ${scView.g.name} (linear, no log), from pale (lowest row) to red (highest row), square area likewise, stretched separately for the cell-type rows and the dissection rows; with several genes, each gene's column over its own range.`;
+    $e("sc-sub").textContent = `${what} ${colour} Bars: nuclei (grey, linear) and those with any count of the gene (coloured by counts per nucleus where the legend above shows them, else green); click a bar for the donors. Allen: ${detailed && !scView.brain ? "the probe highlighted in the ribbon, every sample of the Allen structures matching each subfield, class or dissection (the ribbon turned on its side, its colours), from your loaded donors" : "the probe highlighted in the ribbon over the matching Allen structures, in the ribbon's colours (needs loaded donor data)"}.${detailed && !scView.brain ? " Hover a cluster for where it was dissected." : ""} (Ex) excitatory, (In) inhibitory.`;
+  }
   const colsAll = [...(multi
       ? multi.flatMap((name, j) => [{ key: `g:${name}`, label: name, gene: name, vert: true, gap: j ? 10 : 0 }, { key: `g:${name}:ct`, label: SC_COUNT_LABEL(), w: 84, vert: true, gap: 2 }])
       : [{ key: "m:sn", label: "snRNA-seq Siletti et al.", lv: 0 }, { key: "m:al", label: "Allen Brain Atlas", lv: 1, mid: true, gap: 6 }, { key: "m:ct", label: SC_COUNT_LABEL(), w: 190, gap: 10, plain: true },
@@ -5701,7 +5836,7 @@ $e("tour-open").addEventListener("click", tourStart);
     tip.style.left = `${Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2))}px`;
     tip.style.top = `${r.top - h - 6 >= 6 ? r.top - h - 6 : Math.min(innerHeight - h - 6, r.bottom + 6)}px`;
   };
-  const setMode = on => { document.body.classList.toggle("help-mode", on); btn.setAttribute("aria-pressed", on); if (on) tip.hidden = true; };
+  const setMode = on => { document.body.classList.toggle("help-mode", on); btn.setAttribute("aria-pressed", on); tip.hidden = true; };   // a click's own tip is placed after this
   btn.addEventListener("click", e => { e.stopPropagation(); setMode(!document.body.classList.contains("help-mode")); });
   document.addEventListener("pointermove", e => {
     if (!document.body.classList.contains("help-mode") || e.target === btn) return;
@@ -6177,7 +6312,7 @@ async function compCount() {
 }
 $e("comp-len").addEventListener("input", compCount);
 $e("comp-repair").addEventListener("change", compCount);
-$e("comp-len").addEventListener("focus", compCount, { once: true });
+$e("comp-group").addEventListener("toggle", e => { if (e.target.open) compCount(); });   // counted when the section opens
 const COMP_WORKER = `
 const orth = (A, n, l) => {   // modified Gram-Schmidt on the l columns (column-major, length n each)
   for (let j = 0; j < l; j++) {
@@ -6505,13 +6640,25 @@ function layoutStage() {
   const rail = phone ? 26 : 28, gap = 8;
   const ribbonEl = $e("ribbon");
   const ribbonShown = !ribbonEl.hidden && !b.classList.contains("ribbon-min") && !b.classList.contains("ribbon-full");
+  const st = b.style;
+  // A phone held sideways: the view on the left at the screen's height, the ribbon beside it (under
+  // the view it would leave the brain a thumbnail)
+  const wide = phone && ribbonShown && W > H * 1.25;
+  b.classList.toggle("wide", wide);
+  if (wide) {
+    const y0 = 52, S = Math.max(140, Math.floor(Math.min(H - y0 - rail - 8, W - 300 - 2 * rail)));
+    st.setProperty("--sx", `${rail}px`); st.setProperty("--sy", `${y0}px`); st.setProperty("--ss", `${S}px`);
+    st.setProperty("--rail", `${rail}px`); st.setProperty("--rt", "8px"); st.setProperty("--rl", `${2 * rail + S + 6}px`);
+    resize();
+    return;
+  }
+  st.removeProperty("--rl");
   const natural = () => ribbonEl.querySelector(".ribbon-head").offsetHeight + ribbonCanvas.parentElement.scrollHeight + 26;
   const rh = ribbonShown ? Math.min(natural(), H * 0.45) : b.classList.contains("ribbon-min") && !ribbonEl.hidden ? 22 : 0;
   const x0 = (phone ? 0 : 300) + rail, x1 = W - (phone ? 0 : 16) - rail;
   const y0 = phone ? 72 : 16;
   const S = Math.max(140, Math.floor(Math.min(x1 - x0, H - y0 - rail - (rh ? rh + gap : 0) - (phone ? 8 : 16))));
   const sx = Math.round(x0 + Math.max(0, (x1 - x0 - S) / 2));
-  const st = b.style;
   st.setProperty("--sx", `${sx}px`); st.setProperty("--sy", `${y0}px`); st.setProperty("--ss", `${S}px`);
   st.setProperty("--rail", `${rail}px`); st.setProperty("--rt", `${y0 + S + rail + gap - 4}px`);
   resize();
