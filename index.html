@@ -205,6 +205,7 @@
   }
   #probe-tip[hidden] { display: none; }
   .rgene { cursor: pointer; }
+  .rgene.nd { opacity: .5; font-style: italic; }   /* a probe never detected above background */
   .rgene:hover { color: var(--ink); text-decoration: underline; }
   .rname.csep { box-shadow: inset 0 2px 0 #ffd21f; }
   .rgene.comp { cursor: inherit; }
@@ -894,6 +895,7 @@
       <label class="label" for="diff-bg">Background</label>
       <input type="text" id="diff-bg" placeholder="e.g. brain, cerebellum or CA3" autocomplete="off" spellcheck="false">
       <datalist id="diff-structures"></datalist>
+      <div class="row" data-tip="Array probes the Allen annotation and its re-annotation give no gene; left out unless ticked"><input type="checkbox" id="diff-unnamed"><label for="diff-unnamed">Include probes without a gene</label></div>
       <button class="text-button" id="diff-run" type="button" title="Rank the genes by how much higher their mean z-score is in the target than in the background; the top 100 fill the ribbon">Find genes higher in target</button>
       <span class="hint" id="diff-note">Load donor data first. Structures follow the Allen Human Brain Atlas ontology.</span>
     </div>
@@ -904,6 +906,7 @@
     <div class="group">
       <label class="label" for="hsub-target">Subfield</label>
       <select id="hsub-target"><option value="CA1">CA1</option><option value="CA2">CA2</option><option value="CA3">CA3</option><option value="CA4">CA4</option><option value="DG">Dentate gyrus</option><option value="S">Subiculum</option></select>
+      <div class="row" data-tip="Array probes the Allen annotation and its re-annotation give no gene; left out unless ticked"><input type="checkbox" id="hsub-unnamed"><label for="hsub-unnamed">Include probes without a gene</label></div>
       <button class="text-button" id="hsub-run" type="button" title="Rank the genes by their margin over every other hippocampal subfield (and list those lower than every other subfield)">Find subfield markers</button>
       <span class="hint" id="hsub-note">Load donor data first. Markers: genes higher (A+) or lower (B−) in the subfield than in every other hippocampal subfield, and A+ B− pairs.</span>
     </div>
@@ -930,7 +933,7 @@
       <label class="label" for="comp-k">Components (one number, or several for ICA: 5, 10, 20)</label>
       <input type="text" id="comp-k" value="10" inputmode="text" autocomplete="off">
       <button class="text-button" id="comp-run" type="button" title="Principal and independent components of these genes over all loaded samples; each component becomes a ribbon row, and its Weights button lists its genes">Run PCA and ICA</button>
-      <span class="hint" id="comp-note">Every protein-coding gene at least this long is included (mean of its probes, z-scored within each donor). PCA, then FastICA on the same number of whitened components; each component becomes a ribbon row (PC1…, IC1…) of sample scores.</span>
+      <span class="hint" id="comp-note">Every protein-coding gene at least this long is included (its best probe: detected and most reproducible between donors, z-scored within each donor). PCA, then FastICA on the same number of whitened components; each component becomes a ribbon row (PC1…, IC1…) of sample scores.</span>
     </div>
   </details>
 
@@ -1037,6 +1040,7 @@
     <div class="legal-head"><h2 id="legal-title">Data sources and attribution</h2><button class="rb-btn" value="close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p>Gene-expression data displayed on this website are from the Allen Human Brain Atlas, Allen Institute for Brain Science: microarray measurements of gene expression across the adult human brain.</p>
     <p class="cite">Hawrylycz MJ, Lein ES, Guillozet-Bongaarts AL, et al. (2012). An anatomically comprehensive atlas of the adult human transcriptome. <i>Nature</i>, 489, 391–399. <a href="https://doi.org/10.1038/nature11405" target="_blank" rel="noopener">doi:10.1038/nature11405</a></p>
+    <p class="cite">Sample positions: the corrected (nonlinear) MNI coordinates of alleninf, Gorgolewski KJ, Fox AS, Chang L, et al. (2014) Tight fitting genes: finding relations between statistical maps and gene expression patterns. OHBM, <a href="https://github.com/chrisgorgo/alleninf" target="_blank" rel="noopener">github.com/chrisgorgo/alleninf</a> (BSD licence); Allen's own coordinates are shown beside them. Probe annotation: Allen's, corrected with the re-annotation of Arnatkeviciute A, Fulcher BD, Fornito A (2019) A practical guide to linking brain-wide gene expression and neuroimaging data. <i>NeuroImage</i> 189:353–367, as distributed with abagen (BSD licence).</p>
     <p class="cite">© 2010 Allen Institute for Brain Science. Allen Human Brain Atlas. Available from: <a href="https://human.brain-map.org/" target="_blank" rel="noopener">human.brain-map.org</a></p>
     <p class="cite">Single-nucleus cell types (the "cells" view): Siletti K, et al. Transcriptomic diversity of cell types across the adult human brain. <i>Science</i> 382, eadd7046 (2023). Data: Human Brain Cell Atlas v1.0 via CELLxGENE Census (release 2025-01-30), CC BY 4.0; aggregated here per dissection and supercluster.</p>
     <p class="cite">Protein Atlas brain clusters (the "Protein Atlas clusters" rows): cluster names and expression profiles from the Human Protein Atlas single cell type data (brain neurons and non-neurons, based on Siletti et al. 2023), <a href="https://www.proteinatlas.org/humanproteome/single+cell" target="_blank" rel="noopener">proteinatlas.org</a>, CC BY-SA 4.0; nuclei assigned to them here by marker-gene correlation.</p>
@@ -1268,9 +1272,15 @@ function parseSamples(text) {
   for (const line of lines) {
     const cols = parseCsvLine(line.trim());
     const r = Object.fromEntries(header.map((h, i) => [h, cols[i]]));
-    const x = +r.mni_x, y = +r.mni_y, z = +r.mni_z;
-    if ([x, y, z].some(Number.isNaN)) continue;
-    samples.push({ sid: +r.structure_id, donor: r.donor_id, slab: r.slab_type, acronym: r.structure_acronym, name: r.structure_name, mni: [x, y, z] });
+    // Drawn at the corrected (nonlinear) MNI position where the table has one (tools/corrmni.py, from
+    // alleninf), else at Allen's own; Allen's is kept for the readout
+    const allen = [+r.mni_x, +r.mni_y, +r.mni_z], cor = [r.corrected_mni_x, r.corrected_mni_y, r.corrected_mni_z].map(v => (v ? +v : NaN));
+    const mni = cor.some(Number.isNaN) ? allen : cor;
+    if (mni.some(Number.isNaN)) continue;
+    // A name that states a side ("…, left") at a position more than 2 mm across the midline: flagged
+    const side = / left(,|$)/.test(r.structure_name) ? -1 : / right(,|$)/.test(r.structure_name) ? 1 : 0;
+    samples.push({ sid: +r.structure_id, donor: r.donor_id, slab: r.slab_type, acronym: r.structure_acronym, name: r.structure_name, mni, mniAllen: allen,
+      sideOff: side && side * mni[0] < -2 ? (side < 0 ? "named left, but lies right of the midline" : "named right, but lies left of the midline") : "" });
   }
   return samples;
 }
@@ -1342,6 +1352,7 @@ const NO_CUT = 1e5;
 const cutPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), NO_CUT);
 // Sample clouds have their own pair of planes: normally just the cut, but with the
 // "near the cut" option they keep only cut - distance <= coordinate <= cut + distance.
+const CUT_EPS = 0.05;   // mm: the dots' cut planes and occluder lie this far outside the slab (no ties)
 const pointTop = new THREE.Plane(new THREE.Vector3(0, -1, 0), NO_CUT);
 const pointBottom = new THREE.Plane(new THREE.Vector3(0, 1, 0), NO_CUT);
 renderer.localClippingEnabled = true;
@@ -1641,7 +1652,7 @@ function showReadout() {
   readout.innerHTML = `<div class="name"></div><div class="meta more"></div>`;
   readout.title = "Click for details";
   readout.querySelector(".name").textContent = `${s.name} (${s.acronym})`;
-  readout.querySelector(".meta").textContent = `Donor ${donorShort(s.donor)} · ${s.slab} · MNI ${s.mni.map(v => v.toFixed(0)).join(", ")}${mirrored && s.mni[0] > 0 ? " (drawn mirrored)" : ""}`;
+  readout.querySelector(".meta").textContent = `Donor ${donorShort(s.donor)} · ${s.slab} · MNI ${s.mni.map(v => v.toFixed(0)).join(", ")}${s.mniAllen && s.mniAllen !== s.mni ? ` (corrected; Allen ${s.mniAllen.map(v => v.toFixed(0)).join(", ")})` : ""}${mirrored && s.mni[0] > 0 ? " (drawn mirrored)" : ""}${s.sideOff ? ` · ⚠ ${s.sideOff}` : ""}`;
   if (s.expr) {
     const line = document.createElement("div");
     line.className = "meta more";
@@ -1847,8 +1858,11 @@ function updateCut() {
     const { axis, letter } = CUTS[cut], dir = AXIS_DIR[axis];
     // Keep coordinate <= pos: plane normal points against the axis direction
     cutPlane.normal.copy(dir).negate(); cutPlane.constant = pos;
-    pointTop.normal.copy(dir).negate(); pointTop.constant = pos + tol;
-    pointBottom.normal.copy(dir);       pointBottom.constant = bandOn() ? -(pos - tol) : NO_CUT;
+    // The dots' planes sit CUT_EPS beyond the slab's edges: a sample exactly on an edge (Allen's whole-mm
+    // coordinates against whole-mm cut positions) otherwise sat on the plane, and rounding in the view
+    // transform flipped it between shown and hidden from frame to frame while the view turned (flicker)
+    pointTop.normal.copy(dir).negate(); pointTop.constant = pos + tol + CUT_EPS;
+    pointBottom.normal.copy(dir);       pointBottom.constant = bandOn() ? -(pos - tol - CUT_EPS) : NO_CUT;
   }
   // Hover follows what is drawn; a selected sample stays selected even if it is cut away
   if (hovered && !sampleShown(shownMni(hovered))) setHovered(null);
@@ -1944,7 +1958,7 @@ function placeOccluder() {
   if (!on) return;
   const { axis } = CUTS[cut], dir = AXIS_DIR[axis], pos = +cutSlider.value, tol = +tolSlider.value;
   const camCoord = camera.position.dot(dir);   // camera's MNI coordinate along the cut axis
-  const target = camCoord > pos ? pos - tol : pos + tol;   // one slab-thickness beyond the cut
+  const target = camCoord > pos ? pos - tol - CUT_EPS : pos + tol + CUT_EPS;   // one slab-thickness beyond the cut (and clear of dots on its edge)
   const shift = target - (pos + 0.05);                      // the slice quad sits at pos + 0.05
   const attr = sliceMesh.geometry.getAttribute("position");
   [0, 1, 3].forEach((k, i) => _c[i].fromBufferAttribute(attr, k).addScaledVector(dir, shift));
@@ -2211,6 +2225,67 @@ async function readProbesFile(file) {
   }
   return { probeName, bySymbol, symbolByEntrez };
 }
+// assets/probe_meta.tsv.gz (tools/probemeta.py), per probe: in how many of the six donors it is detected
+// (Allen present call in at least half the samples of some structure), its differential stability (mean r
+// between donors of its regional profile), and the published re-annotation (Arnatkeviciute et al. 2019):
+// "+" Allen gives no gene and the re-annotation does, ">" moved to another gene, "?" no single gene on re-mapping
+let probeMeta = null;
+async function loadProbeMeta() {
+  if (probeMeta) return probeMeta;
+  try {
+    const buf = await fetchRaw("assets/probe_meta.tsv.gz");   // also from assets/bundle.js when opened from disk
+    const text = buf[0] === 0x1f && buf[1] === 0x8b
+      ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
+      : new TextDecoder().decode(buf);
+    const m = new Map();
+    for (const line of text.split("\n")) {
+      if (!line || line[0] === "#") continue;
+      const [id, det, stab, st, sym, entrez] = line.split("\t");
+      m.set(id, { det: +det, stab: +stab / 100, st, sym, entrez });
+    }
+    probeMeta = m;
+  } catch { probeMeta = new Map(); }   // without the table: Allen's annotation and order, as before
+  return probeMeta;
+}
+const metaOf = id => probeMeta?.get(id);
+// Never called present in most samples of any structure, in any donor: noise, left out of ranked lists
+const notDetected = id => metaOf(id)?.det === 0;
+// What a row's tooltip and name add about the probe
+function probeNote(id) {
+  const m = metaOf(id); if (!m) return "";
+  const parts = [];
+  if (m.det === 0) parts.push("not detected");
+  if (m.st === "+" || m.st === ">") parts.push(`re-annotated${expr.allenSymbol?.get(id) && !isProbeName(expr.allenSymbol.get(id)) ? ` (Allen: ${expr.allenSymbol.get(id)})` : ""}`);
+  if (m.st === "?") parts.push("gene uncertain");
+  return parts.join(", ");
+}
+function probeNoteLong(id) {
+  const m = metaOf(id); if (!m) return "";
+  return [m.det === 0 ? "Not detected: called present in most samples of no structure, in any of the six donors (Allen present/absent calls); left out of ranked lists." : `Detected in ${m.det} of 6 donors.`,
+    `Reproducibility between donors (differential stability) ${m.stab.toFixed(2)}.`,
+    m.st === "+" ? `Gene from the probe re-annotation of Arnatkeviciute et al. (2019); the Allen annotation gives none.` : "",
+    m.st === ">" ? `Re-annotated (Arnatkeviciute et al. 2019): the Allen annotation gives ${expr.allenSymbol?.get(id)}.` : "",
+    m.st === "?" ? "On re-annotation this probe matched no single gene (Arnatkeviciute et al. 2019); Allen's gene is kept with caution." : ""].filter(Boolean).join(" ");
+}
+// Allen's probe table, corrected: probes the re-annotation gives a gene (or another gene) move to that gene
+// (under its Allen symbol where the Allen data has the gene); each gene's probes are then ordered detected
+// first and most reproducible first, so the first (the default row) is the gene's best probe
+async function reannotate(t) {
+  const meta = await loadProbeMeta();
+  t.allenSymbol = new Map(); for (const [sym, ids] of t.bySymbol) for (const id of ids) t.allenSymbol.set(id, sym);
+  t.allenEntrezList = [...t.symbolByEntrez];
+  for (const [id, sym0] of t.allenSymbol) {
+    const m = meta.get(id); if (!m || (m.st !== "+" && m.st !== ">")) continue;
+    const to = (m.entrez && t.symbolByEntrez.get(m.entrez)) || m.sym;
+    if (!to || to === sym0) continue;
+    const list = t.bySymbol.get(sym0); list.splice(list.indexOf(id), 1); if (!list.length) t.bySymbol.delete(sym0);
+    (t.bySymbol.get(to) ?? t.bySymbol.set(to, []).get(to)).push(id);
+    if (m.entrez && !t.symbolByEntrez.has(m.entrez)) t.symbolByEntrez.set(m.entrez, to);
+  }
+  const q = id => { const m = meta.get(id); return m ? (m.det > 0 ? 10 : 0) + m.stab : 5; };
+  for (const ids of t.bySymbol.values()) if (ids.length > 1) ids.sort((a, b) => q(b) - q(a));
+  return t;
+}
 
 // frac: 0..1 fills the bar; undefined/null shows a moving (indeterminate) bar. task: donor packing runs
 // in the background ("pack"); the bar shows the user's own task over it, and neither clears the other's
@@ -2257,7 +2332,7 @@ async function loadExpressionFilesNow(files, donor) {
   try {
     if (probesFile) {
       setExprStatus([`Reading ${probesFile.name}…`]);
-      Object.assign(expr, await readProbesFile(probesFile), { symbolOf: null, entrezSets: null });
+      Object.assign(expr, await reannotate(await readProbesFile(probesFile)), { symbolOf: null, entrezSets: null });
     }
     if (exprFile) {
       bar.hidden = false;
@@ -2406,8 +2481,8 @@ function probesFor(query) {
   const q = query.trim();
   if (expr.corr && (!q || q === expr.corr.query)) return expr.corr.ids;   // corr / differential / long-gene lists
   if (q.length > 1 && q.endsWith("*")) {
-    const byName = (a, b) => (expr.probeName.get(a) ?? a).localeCompare(expr.probeName.get(b) ?? b, undefined, { numeric: true });
-    return symbolsStarting(q.slice(0, -1)).flatMap(sym => expr.bySymbol.get(sym).filter(hasProbe).sort(byName)).slice(0, MAX_GROUP_PROBES);
+    // each gene's probes in their quality order (best first, undetected last; see reannotate)
+    return symbolsStarting(q.slice(0, -1)).flatMap(sym => expr.bySymbol.get(sym).filter(hasProbe)).slice(0, MAX_GROUP_PROBES);
   }
   const ids = expr.bySymbol.get(q) ?? expr.bySymbol.get(q.toUpperCase()) ?? expr.bySymbol.get(allenSymbolOf(q)) ?? [expr.nameToId?.get(q) ?? q];
   return ids.filter(hasProbe);
@@ -3018,8 +3093,8 @@ async function writePack(dir = dataDir) {
   const header = {
     version: 1, lo: PACK_LO, step: PACK_STEP, probes,
     names: probes.map(id => expr.probeName.get(id) ?? id),
-    symbols: probes.map(id => symbolOf(id) ?? ""),
-    entrez: [...(expr.symbolByEntrez ?? [])],
+    symbols: probes.map(id => expr.allenSymbol?.get(id) ?? symbolOf(id) ?? ""),   // Allen's own annotation (re-annotated on loading)
+    entrez: expr.allenEntrezList ?? [...(expr.symbolByEntrez ?? [])],
     ontology: ontologyText,
     donors: [],
   };
@@ -3121,7 +3196,7 @@ async function loadPack(dir = dataDir) {
     const sym = header.symbols[i];
     if (sym) (bySymbol.get(sym) ?? bySymbol.set(sym, []).get(sym)).push(id);
   });
-  Object.assign(expr, { probeName, bySymbol, symbolByEntrez: new Map(header.entrez), symbolOf: null, entrezSets: null });
+  Object.assign(expr, await reannotate({ probeName, bySymbol, symbolByEntrez: new Map(header.entrez) }), { symbolOf: null, entrezSets: null });
   if (header.ontology && !ontology) setOntology(header.ontology);
   const P = header.probes.length;
   try {
@@ -3401,7 +3476,10 @@ function setRibbonZoom(zoom, anchor) {
 function ribbonRows() {
   const ids = probesFor(boxQuery()), chosen = new Set(chosenProbes());
   const group = boxQuery().endsWith("*");
-  return ids.map(id => ({ id, name: group ? `${symbolOf(id)} · ${expr.probeName.get(id) ?? id}` : expr.probeName.get(id) ?? id, chosen: chosen.has(id) }));
+  return ids.map(id => {
+    const note = probeNote(id), base = group ? `${symbolOf(id)} · ${expr.probeName.get(id) ?? id}` : expr.probeName.get(id) ?? id;
+    return { id, name: note ? `${base} (${note})` : base, chosen: chosen.has(id) };
+  });
 }
 // A cell is the probe's z-score for that sample, standardised across the donor's samples
 function cellValue(s, probeId) {
@@ -3454,7 +3532,14 @@ function renderRibbon() {
       if (!ribbon.multiGene) row.append(Object.assign(document.createElement("span"), { className: "re-name", textContent: r.name }));
     }
     const rv = expr.corr?.r.get(r.id);
-    if (ribbon.multiGene) row.append(Object.assign(document.createElement("span"), { className: "rgene", title: isProbeName(symbolOf(r.id)) ? "An array probe without a gene in the Allen annotation" : "GeneCards / Protein Atlas", textContent: `${rv != null ? `${rv.toFixed(2)} ` : ""}${shownName(symbolOf(r.id) ?? "")}` }));
+    if (ribbon.multiGene) {
+      // value, then "raised in N of M donors" (differential lists), then the gene; undetected probes dimmed
+      const ag = expr.corr?.agree?.get(r.id), pn = probeNoteLong(r.id);
+      const span = Object.assign(document.createElement("span"), { className: `rgene${notDetected(r.id) ? " nd" : ""}`,
+        title: [isProbeName(symbolOf(r.id)) ? "An array probe without a gene in the Allen annotation" : "GeneCards / Protein Atlas", ag ? `Higher in ${ag[0]} of the ${ag[1]} donors with samples on both sides.` : "", pn].filter(Boolean).join("\n"),
+        textContent: `${rv != null ? `${rv.toFixed(2)} ` : ""}${ag ? `${ag[0]}/${ag[1]} ` : ""}${shownName(symbolOf(r.id) ?? "")}` });
+      row.append(span);
+    }
     if (row.lastChild?.className === "rgene") {
       if (expr.compIds?.includes(r.id)) row.lastChild.classList.add("comp");   // a PCA / ICA component: no gene menu
       else row.lastChild.dataset.symbol = symbolOf(r.id) ?? "";
@@ -4053,7 +4138,7 @@ async function findCorrelated() {
       if (ok) r.set(id, acc / n);
       if (k % 4000 === 3999) { setBusy("Correlating probes…", k / ids.length); await new Promise(res => setTimeout(res, 0)); }
     }
-    const others = [...r.keys()].filter(id => id !== seed).sort((a, b) => r.get(b) - r.get(a)).slice(0, CORR_TOP);
+    const others = [...r.keys()].filter(id => id !== seed && !notDetected(id)).sort((a, b) => r.get(b) - r.get(a)).slice(0, CORR_TOP);   // undetected probes left out
     const name = symbolOf(seed) ?? expr.probeName.get(seed) ?? seed;
     expr.corr = { query: name, all: [seed, ...others], ids: [seed, ...others.slice(0, LIST_PAGE)], r, keep: true };
     searchBox.value = "";
@@ -4091,6 +4176,11 @@ async function loadSingleCell(base = "assets/siletti_hipamy") {
   // Linear means (counts per 10k, no log), one byte per unit scaled to lmax: a third block
   header.nU = header.clusters?.length ?? header.groups.length;
   if (header.lmax) header.lin = header.body.subarray(header.genes.length * header.nU * 2, header.genes.length * header.nU * 3);
+  // The linear means' byte code (tools/linfine.py): "log4096" = logarithmic steps of about 3% from 1/4096 of
+  // the gene's maximum up; without it, 256 even steps of the maximum. linT maps a byte to its share of lmax.
+  const K = +(/^log(\d+)$/.exec(header.linCode ?? "")?.[1] ?? 0);
+  header.linT = Float32Array.from({ length: 256 }, (_, c) => (K ? Math.expm1(c / 255 * Math.log1p(K)) / K : c / 255));
+  header.base = base;   // which table this is (the donor make-up of its units, scDonorN)
   // Per cluster: share of nuclei expressing the subfield marker genes (markerField)
   if (header.clusters) for (const g of ["FIBCD1", "FNDC1", "RGS14", "HS3ST4", "PCP4", "FN1", "PROX1"]) {
     const gi = header.geneIndex.get(g); if (gi === undefined) continue;
@@ -4430,12 +4520,13 @@ function coExpressed(data, gi, detailed, top = CO_TOP) {
   const m = ks.length, body = data.body;
   // Values: the linear means (counts per 10k) where the file has them, else the log means
   const V = data.lin ?? body, at = data.lin ? (i, k) => i * nU + k : (i, k) => i * nU * 2 + k;
+  const T = data.lin ? data.linT : null, val = j => (T ? T[V[j]] : V[j]);   // bytes to values (the linear code)
   const done = list => (coExpressed.key = key, coExpressed.out = { ks, list });
   let sx = 0, sxx = 0;
-  for (const k of ks) { const v = V[at(gi, k)]; sx += v; sxx += v * v; }
+  for (const k of ks) { const v = val(at(gi, k)); sx += v; sxx += v * v; }
   const sd0 = Math.sqrt(Math.max(0, sxx / m - (sx / m) ** 2));
   if (!sd0) return done([]);
-  const ax = new Float32Array(m); ks.forEach((k, j) => (ax[j] = (V[at(gi, k)] - sx / m) / sd0));
+  const ax = new Float32Array(m); ks.forEach((k, j) => (ax[j] = (val(at(gi, k)) - sx / m) / sd0));
   const best = [];
   for (let i = 0; i < data.genes.length; i++) {
     if (i === gi || data.genes[i].startsWith("ENSG")) continue;   // named genes only
@@ -4443,7 +4534,7 @@ function coExpressed(data, gi, detailed, top = CO_TOP) {
     for (const k of ks) if (body[off + nU + k] > fmax) fmax = body[off + nU + k];
     if (fmax < 26) continue;   // detected (any count) in at least 10% of the nuclei of some unit
     const vo = at(i, 0);
-    for (let j = 0; j < m; j++) { const v = V[vo + ks[j]]; sx += v; sxx += v * v; sxy += v * ax[j]; }
+    for (let j = 0; j < m; j++) { const v = val(vo + ks[j]); sx += v; sxx += v * v; sxy += v * ax[j]; }
     const sd = Math.sqrt(Math.max(0, sxx / m - (sx / m) ** 2));
     if (!sd) continue;
     const rr = sxy / m / sd;
@@ -4455,9 +4546,27 @@ function coExpressed(data, gi, detailed, top = CO_TOP) {
 }
 // Differential (as the Allen one): each gene's linear mean per row, standardised across all rows
 // shown (z = (value - mean) / SD, rows weighted equally); score = mean z of the foreground rows
-// minus that of the background rows. Named genes detected (any count) in at least 10% of the
-// nuclei of some foreground row; the top 100 by score.
+// minus that of the background rows, and the log2 fold change of the means (pseudocount 0.1). Named genes
+// detected (any count) in at least 10% of the nuclei of some foreground row; the top ones by fold change.
 const DIFF_SC_TOP = 200;
+// Each unit's nuclei per Siletti donor (tools/donorn.py): the donor make-up of a row, for its tooltip and
+// for Diff.'s warning when the yellow and blue rows come from different donors
+let scDonorN = null;
+async function loadScDonorN() {
+  if (scDonorN) return scDonorN;
+  try { scDonorN = JSON.parse(new TextDecoder().decode(await fetchBytes("assets/siletti_donorn.json.gz"))); } catch { scDonorN = { donors: [], files: {} }; }
+  return scDonorN;
+}
+function rowDonorN(r, region, clusters) {
+  const F = scDonorN?.files; if (!F) return null;
+  const units = r.k != null ? [[clusters, r.k]] : r.ks ? r.ks.map(k => [clusters, k]) : r.cu ? r.cu.map(k => [scView.cu, k])
+    : r.test ? region.groups.map(([d, c], k) => (r.test(d, region.superclusters[c]) ? [region, k] : null)).filter(Boolean) : [];
+  let out = null;
+  for (const [dd, k] of units) { const t = F[dd?.base]?.[k]; if (!t) continue; out ??= t.map(() => 0); t.forEach((v, i) => (out[i] += v)); }
+  return out;
+}
+const donorShares = n => { const tot = n.reduce((a, b) => a + b, 0); return tot ? n.map(v => v / tot) : null; };
+const donorMix = n => { const sh = donorShares(n); return sh ? sh.map((v, i) => [scDonorN.donors[i], v]).filter(([, v]) => v >= 0.005).map(([d, v]) => `${d} ${Math.round(v * 100)}%`).join(", ") : ""; };
 function scDifferential(rows, detailed, region, clusters, raw = false) {
   // raw: mean raw counts per nucleus (no division by each nucleus's total), as a flow cytometer sees
   // amounts per cell; only units with a raw table (Brief rows) count
@@ -4497,9 +4606,18 @@ function scDifferential(rows, detailed, region, clusters, raw = false) {
     let mf = 0, mb = 0;
     for (const a of fg) mf += v[a]; for (const a of bg) mb += v[a];
     const d = (mf / fg.length - mb / bg.length) / sd;
-    if (best.length < DIFF_SC_TOP || d > best[best.length - 1].d) { best.push({ name: data.genes[i], d, mf: mf / fg.length, mb: mb / bg.length, pct: fgF / fgW }); best.sort((p, q) => q.d - p.d); if (best.length > DIFF_SC_TOP) best.pop(); }
+    // Ranked by log2 fold change (pseudocount 0.1): in donors left out of the choice it picks genes with
+    // larger, more consistent differences than the SD score, which is kept for display
+    const lfc = Math.log2((mf / fg.length + 0.1) / (mb / bg.length + 0.1));
+    if (best.length < DIFF_SC_TOP || lfc > best[best.length - 1].lfc) { best.push({ name: data.genes[i], d, lfc, mf: mf / fg.length, mb: mb / bg.length, pct: fgF / fgW }); best.sort((p, q) => q.lfc - p.lfc); if (best.length > DIFF_SC_TOP) best.pop(); }
   }
-  return { list: best, note: `the ${best.length} genes most raised in the ${fg.length} yellow row${fg.length > 1 ? "s" : ""} relative to ${globalBg ? `all ${bg.length} other rows (no blue rows marked)` : `the ${bg.length} blue row${bg.length > 1 ? "s" : ""}`} (${raw ? "RAW: mean raw counts per nucleus, not divided by each nucleus's total, as a flow cytometer sees amounts per cell; large cells score higher for most genes;" : "linear means (counts per 10k)"} standardised across all rows; score after each name, in SD). Turn differential on again for a new search.` };
+  // The two sides' donors: a warning when they differ (half or more of the nuclei would have to change donor)
+  const mixOf = idx => { let t = null; for (const a of idx) { const dn = rowDonorN(all[a], region, clusters); if (!dn) continue; t ??= dn.map(() => 0); dn.forEach((v, i) => (t[i] += v)); } return t && donorShares(t); };
+  const pf = mixOf(fg), pb = mixOf(bg);
+  const tv = pf && pb ? pf.reduce((a, v, i) => a + Math.abs(v - pb[i]), 0) / 2 : 0;
+  const top = p => { const i = p.indexOf(Math.max(...p)); return `${scDonorN.donors[i]} (${Math.round(p[i] * 100)}%)`; };
+  const donorWarn = tv >= 0.4 ? ` Caution: the two sides come from different donors (yellow mostly ${top(pf)}, ${globalBg ? "the rest" : "blue"} mostly ${top(pb)}), so donor differences mix into the list.` : "";
+  return { list: best, note: `the ${best.length} genes most raised in the ${fg.length} yellow row${fg.length > 1 ? "s" : ""} relative to ${globalBg ? `all ${bg.length} other rows (no blue rows marked)` : `the ${bg.length} blue row${bg.length > 1 ? "s" : ""}`} (${raw ? "RAW: mean raw counts per nucleus, not divided by each nucleus's total, as a flow cytometer sees amounts per cell; large cells score higher for most genes;" : "linear means (counts per 10k)"} ranked by log2 fold change, foreground over background, with a pseudocount of 0.1; the number after each name is that log2 fold change; the hover also gives the difference in SD across all rows). Turn differential on again for a new search.${donorWarn}` };
 }
 // The squares' value: counts per 10k (norm), or mean raw counts per nucleus (raw, Brief rows: the
 // raw tables of tools/rawmean.py; flow-cytometry-like amounts per cell)
@@ -4508,7 +4626,7 @@ const scVal = (d, gi, k) => (scView.glyphRaw && d.raw ? d.raw[gi * d.nU + k] / 2
 const SC_COUNT_LABEL = () => `Count (% Exp. – ${scView.glyphRawPick ? "count" : "CP10k"} in expressed)`;
 const SC_UNIT = () => (scView.glyphRaw ? "raw counts per nucleus" : "counts per 10k");
 // A gene's linear mean (counts per 10k) in unit k; the log mean where a file has no linear block
-const scLin = (data, gi, k) => data.lin ? data.lin[gi * data.nU + k] / 255 * data.lmax[gi] : data.body[gi * data.nU * 2 + k] / 255 * data.max[gi];
+const scLin = (data, gi, k) => data.lin ? data.linT[data.lin[gi * data.nU + k]] * data.lmax[gi] : data.body[gi * data.nU * 2 + k] / 255 * data.max[gi];
 // The + buttons (ribbon and cells window) add the typed gene at once, as Ctrl+Enter in their box
 for (const [lbl, box] of [["rib-add", "gene-input"], ["sc-add", "sc-gene"]]) {
   // pointerdown keeps the focus in the box: leaving it (blur) would put the shown gene's name back in it
@@ -4656,6 +4774,7 @@ function cuTip(cu, key, label, nd) {
 }
 async function renderCellTypes() {
   const { region, clusters, gR, gC, detailed } = scView, token = scView.token;
+  if (!scDonorN) { await loadScDonorN(); if (token !== scView.token) return; }
   const rows = [];   // { sec, color } | { label, sub, bar, n, mean, frac, tip }
   const dzCache = new Map();   // Allen z per dissection (see dissectionZ below)
   const groupAllen = new Map();   // detailed view: Allen z per row group
@@ -4869,8 +4988,9 @@ async function renderCellTypes() {
     out.push(...pend); rows.splice(0, rows.length, ...out);
   }
   for (const r of rows) if (r.n) { r.secI = r.dis ? 1 : 0; secMax[r.secI] = Math.max(secMax[r.secI] ?? 1e-6, r.lin); secLo[r.secI] = Math.min(secLo[r.secI] ?? Infinity, r.lin); secMaxN[r.secI] = Math.max(secMaxN[r.secI] ?? 1, r.n); }
-  // Colour: linear mean stretched from the group's lowest to its highest row
-  const stretch = (v, [lo, hi]) => Math.round(hi > lo ? (v - lo) / (hi - lo) * 255 : 255);
+  // Colour: linear mean from zero (pale) to the group's highest row (red), so a gene that varies little
+  // between rows looks even instead of fully contrasted
+  const stretch = (v, [, hi]) => Math.round(hi > 0 ? Math.max(0, v) / hi * 255 : 0);
   // Square area proportional to the stretched value (side by its square root), a small floor to stay visible
   const sqSize = q => 0.15 + 0.8 * Math.sqrt(q / 255);
   const top = Math.max(1e-6, ...secMax);
@@ -5003,11 +5123,16 @@ async function renderCellTypes() {
     ...coCols.map(({ i, r: rr, sep, sgrp, pct }) => ({ name: coData.genes[i], sep, sgrp, ...(selRow ? { pct: rowOf(selRow, coData.genes[i])?.frac ?? 0, pctOf: `${selRow.label} nuclei`, hist: histOf(selRow, coData.genes[i]) }
       : sgrp ? { pct, pctOf: coRowsSel.length ? "the selected rows' nuclei" : "all rows' nuclei", hist: histOf(coPctRows, coData.genes[i]) } : {}), label: `${coData.genes[i]} ${rr.toFixed(2)}`, why: `r = ${rr.toFixed(2)} with ${scView.coAnchor}`, only: coIn })),
     ...(diff?.nucSet ? (() => {   // after Sub: each group by share of foreground nuclei expressing, or by score
-      const by = g => (ss[g] === "pct" ? (p, q) => q.pct - p.pct : (p, q) => q.d - p.d);
+      const by = g => (ss[g] === "pct" ? (p, q) => q.pct - p.pct : (p, q) => q.lfc - p.lfc);
       return [...diff.list.filter(g => diff.nucSet.has(g.name)).sort(by("Nuclear")).map(g => ({ ...g, sgrp: "Nuclear" })),
         ...diff.list.filter(g => !diff.nucSet.has(g.name)).sort(by("Non-nuclear")).map(g => ({ ...g, sgrp: "Non-nuclear" }))];
-    })() : diff?.list ?? []).map(({ name, d, pct, sgrp }, j) => ({ name, pct, sgrp, pctOf: "the foreground nuclei", hist: fgRows.length ? histOf(fgRows, name) : null, sep: diff.nucN != null && j === diff.nucN && j > 0, label: `${name} ${d >= 0 ? "+" : ""}${d.toFixed(1)}`, why: `foreground minus background, ${d.toFixed(2)} SD of the gene across the rows`, diff: true })),
+    })() : diff?.list ?? []).map(({ name, d, lfc, pct, sgrp }, j) => ({ name, pct, sgrp, pctOf: "the foreground nuclei", hist: fgRows.length ? histOf(fgRows, name) : null, sep: diff.nucN != null && j === diff.nucN && j > 0, label: `${name} ${lfc >= 0 ? "+" : ""}${lfc.toFixed(1)}`, why: `log2 fold change ${lfc >= 0 ? "+" : ""}${lfc.toFixed(2)} (foreground over background, pseudocount 0.1); difference ${d.toFixed(2)} SD of the gene across the rows`, diff: true })),
   ];
+  // Each row's donors in its tooltip; a row mostly from one donor says so
+  for (const r of rows) if (r.n && typeof r.tip === "string") {
+    const dn = rowDonorN(r, region, clusters), sh = dn && donorShares(dn);
+    if (sh) r.tip += `\nDonors: ${donorMix(dn)}${Math.max(...sh) > 0.8 ? " (mostly one donor: differences from other rows can be donor differences)" : ""}`;
+  }
   const exRows = rows.map(r => (r.n ? extra.map(c => (!c.only || c.only.has(r.k) ? rowOf(r, c.name) : null)) : null));
   const exRange = extra.map((_, j) => { const vs = exRows.filter(Boolean).map(v => v[j]?.lin).filter(v => v != null); return [Math.min(...vs), Math.max(...vs)]; });
   // Several genes (gene box prefix search): per gene a square column and a nuclei-bar column, no Allen
@@ -5182,7 +5307,7 @@ async function renderCellTypes() {
       : scView.cu ? "Limbic: the hippocampal neurons reclustered here and labelled by marker rules (CA1, CA2, CA3, subiculum, dentate granule; click the title \"Hippocampal neurons\" for the rules), the other cell classes of the hippocampus, of the parahippocampal gyrus and of the amygdala, " + dis + "."
       : "Hippocampal subfields by canonical markers (CA1: FIBCD1/FNDC1; CA2: RGS14; subiculum: PCP4 or FN1 without PROX1; CA3: HS3ST4; DG: PROX1; a cluster counts as positive when half its nuclei express the gene, in that order), other cell classes per region, " + dis + ".";
     const colour = scView.glyphMode === "brain" ? `Squares: ${scView.g.name} in the row over its whole-brain level (each nucleus's counts per 10k over its own donor's whole-brain mean), as log2 in the Allen colours.`
-      : `Squares: mean ${SC_UNIT()} of ${scView.g.name} (linear, no log), from pale (lowest row) to red (highest row), square area likewise, stretched separately for the cell-type rows and the dissection rows; with several genes, each gene's column over its own range.`;
+      : `Squares: mean ${SC_UNIT()} of ${scView.g.name} (linear, no log), from pale (zero) to red (highest row), square area likewise, scaled separately for the cell-type rows and the dissection rows, so a gene that differs little between rows looks even; with several genes, each gene's column to its own highest row.`;
     $e("sc-sub").textContent = `${what} ${colour} Bars: nuclei (grey, linear) and those with any count of the gene (coloured by counts per nucleus where the legend above shows them, else green); click a bar for the donors. Allen: ${detailed && !scView.brain ? "the probe highlighted in the ribbon, every sample of the Allen structures matching each subfield, class or dissection (the ribbon turned on its side, its colours), from your loaded donors" : "the probe highlighted in the ribbon over the matching Allen structures, in the ribbon's colours (needs loaded donor data)"}.${detailed && !scView.brain ? " Hover a cluster for where it was dissected." : ""} (Ex) excitatory, (In) inhibitory.`;
   }
   const colsAll = [...(multi
@@ -5698,7 +5823,7 @@ $e("sc-diff-sub").addEventListener("click", () => {
     scView.diffRes = { ...scView.diffRes, nucSet, nucN: L.filter(g => nucSet.has(g.name)).length };
     renderCellTypes();
   };
-  scSubRun(L.map(g => ({ sym: g.name, pct: g.pct, stat: `${g.d >= 0 ? "+" : ""}${g.d.toFixed(2)} SD · foreground ${g.mf.toFixed(2)} vs background ${g.mb.toFixed(2)} counts per 10k (${g.mb > 0 ? `${(g.mf / g.mb).toFixed(1)}×` : "background 0"})` })), reorder);
+  scSubRun(L.map(g => ({ sym: g.name, pct: g.pct, stat: `log2 FC ${g.lfc >= 0 ? "+" : ""}${g.lfc.toFixed(2)} · ${g.d >= 0 ? "+" : ""}${g.d.toFixed(2)} SD · foreground ${g.mf.toFixed(2)} vs background ${g.mb.toFixed(2)} counts per 10k (${g.mb > 0 ? `${(g.mf / g.mb).toFixed(1)}×` : "background 0"})` })), reorder);
 });
 $e("sc-diff-run").addEventListener("click", () => {
   $e("sc-diff").checked = false; scView.diffRun = true;   // back to the default mode (row clicks select)
@@ -5775,7 +5900,7 @@ const TOUR = [
   { title: "13 · Background: dentate gyrus", target: () => scRowText(/^Dentate gyrus granule/),
     text: "Click the Dentate gyrus granule row twice: it turns blue.", goal: "The cell type to compare against.", done: () => [...scView.marks.values()].includes("bg") },
   { title: "14 · Calculate", target: "#sc-diff-lbl",
-    text: "Press Calc (the same button, now yellow). It ranks on raw counts per nucleus when the squares show Raw, on counts per 10k when they show Norm.", goal: "Each gene's expression is standardised across all rows; the score is the yellow rows' mean minus the blue rows' (in SDs, as the Allen differential). The top 200 appear on the right, with a bar under each name: the share of CA1 nuclei expressing it.",
+    text: "Press Calc (the same button, now yellow). It ranks on raw counts per nucleus when the squares show Raw, on counts per 10k when they show Norm.", goal: "Genes are ranked by log2 fold change: the yellow rows' mean over the blue rows' (pseudocount 0.1); the difference in SDs across all rows is shown on hover. The top 200 appear on the right, with a bar under each name: the share of CA1 nuclei expressing it.",
     done: () => !!scView.diffRes?.list.length },
   { title: "15 · Results", target: "#sc-diff-sub", next: true,
     text: "Scroll right to the differential columns. Click a gene's name for GeneCards and the Protein Atlas, a square for its values; subcellular again gives their subcellular images, nuclear genes first.",
@@ -6022,6 +6147,14 @@ function findStructure(text) {
   return list.find(x => x.label.toLowerCase() === t) ?? list.find(x => x.keys.includes(t))
     ?? list.find(x => x.keys.some(k => k.startsWith(t))) ?? list.find(x => x.label.toLowerCase().includes(t)) ?? null;
 }
+// Warnings for a comparison resting on few donors or samples
+function diffCaveats(sets, nT, nB) {
+  const both = sets.filter(d => d.t.length && d.b.length).length, out = [];
+  if (both <= 1) out.push(both ? "Only one donor has samples on both sides, so the list cannot show whether it repeats in other donors." : "No donor has samples on both sides: target and background come from different donors, so donor differences mix in.");
+  if (Math.min(nT, nB) < 5) out.push(`Few samples (${nT} target, ${nB} background): treat the ranking as tentative.`);
+  const per = sets.map(d => d.t.length).filter(Boolean); if (per.length > 1 && Math.max(...per) / nT > 0.6) out.push("Most target samples come from one donor.");
+  return out.length ? `${out.join(" ")} ` : "";
+}
 async function findDifferential() {
   const note = $e("diff-note");
   if (!expr.byDonor.size) { note.textContent = "Load donor data first."; return; }
@@ -6042,11 +6175,13 @@ async function findDifferential() {
   setBusy("Comparing structures…");
   await new Promise(r => setTimeout(r, 30));
   try {
-    const ids = [...new Set(sets.flatMap(d => [...d.rows.keys()]))];
-    const diff = new Map();
+    // Undetected probes (never above background) are left out, and probes without a gene unless asked for
+    const withUnnamed = $e("diff-unnamed").checked;
+    const ids = [...new Set(sets.flatMap(d => [...d.rows.keys()]))].filter(id => !notDetected(id) && (withUnnamed || !isProbeName(symbolOf(id) ?? id)));
+    const diff = new Map(), agree = new Map(), both = sets.filter(d => d.t.length && d.b.length).length;
     for (let k = 0; k < ids.length; k++) {
       const id = ids[k];
-      let sT = 0, sB = 0, cT = 0, cB = 0;
+      let sT = 0, sB = 0, cT = 0, cB = 0, up = 0;
       for (const d of sets) {
         const x = d.rows.get(id);
         if (!x) continue;
@@ -6054,11 +6189,13 @@ async function findDifferential() {
         for (let i = 0; i < x.length; i++) { sx += x[i]; sxx += x[i] * x[i]; }
         const mean = sx / x.length, sd = Math.sqrt(Math.max(0, sxx / x.length - mean * mean));
         if (!(sd > 0)) continue;
-        for (const j of d.t) sT += (x[j] - mean) / sd;
-        for (const j of d.b) sB += (x[j] - mean) / sd;
-        cT += d.t.length; cB += d.b.length;
+        let t = 0, b = 0;
+        for (const j of d.t) t += (x[j] - mean) / sd;
+        for (const j of d.b) b += (x[j] - mean) / sd;
+        if (d.t.length && d.b.length && t / d.t.length > b / d.b.length) up++;   // higher in target within this donor
+        sT += t; sB += b; cT += d.t.length; cB += d.b.length;
       }
-      if (cT && cB) diff.set(id, sT / cT - sB / cB);
+      if (cT && cB) { diff.set(id, sT / cT - sB / cB); if (both) agree.set(id, [up, both]); }
       if (k % 4000 === 3999) { setBusy("Comparing structures…", k / ids.length); await new Promise(res => setTimeout(res, 0)); }
     }
     // Best probe per gene, highest difference first
@@ -6070,13 +6207,13 @@ async function findDifferential() {
     const top = [...best.values()].sort((a, b) => diff.get(b) - diff.get(a)).slice(0, DIFF_TOP);
     if (!top.length) { note.textContent = "No probes to compare."; return; }
     const short = x => x.label.replace(/ \([^)]*\)$/, "");
-    expr.corr = { query: `${short(T)} vs ${short(B)}`, all: top, ids: top.slice(0, LIST_PAGE), r: diff, keep: true };
+    expr.corr = { query: `${short(T)} vs ${short(B)}`, all: top, ids: top.slice(0, LIST_PAGE), r: diff, agree, keep: true };
     searchBox.value = "";
     showProbeBox(expr.corr.query, expr.corr.ids);
     expr.chosen = new Set([top[0]]);
     autoZ(expr.corr.ids);
     applyColouring();
-    const msg = `${top.length} genes (first ${LIST_PAGE} shown; scroll the ribbon to the bottom for more) most raised in ${short(T)} (${nT} samples) relative to ${short(B)} (${nB} samples); ribbon numbers are the difference in mean z-score.`;
+    const msg = `${top.length} genes (first ${LIST_PAGE} shown; scroll the ribbon to the bottom for more) most raised in ${short(T)} (${nT} samples) relative to ${short(B)} (${nB} samples); ribbon numbers are the difference in mean z-score, then in how many donors (with samples in both) the gene is higher in the target. ${diffCaveats(sets, nT, nB)}Probes never detected above background${withUnnamed ? "" : " and probes without a gene"} are left out.`;
     note.textContent = msg; setScaleNote(msg);
     setPanelOpen(false);   // show the result: controls away, ribbon open
     if (document.body.classList.contains("ribbon-min")) setRibbonMin(false);
@@ -6109,17 +6246,23 @@ async function findSubfieldMarkers() {
   setBusy("Comparing hippocampal subfields…");
   await new Promise(r => setTimeout(r, 30));
   try {
-    const ids = [...new Set(sets.flatMap(d => [...d.rows.keys()]))], means = new Map();
+    const withUnnamed = $e("hsub-unnamed").checked;
+    const ids = [...new Set(sets.flatMap(d => [...d.rows.keys()]))].filter(id => !notDetected(id) && (withUnnamed || !isProbeName(symbolOf(id) ?? id))), means = new Map(), agree = new Map();
+    const judged = sets.filter(d => d.by[ti].length && others.some(r => d.by[r].length)).length;   // donors with the subfield and another
     for (let k = 0; k < ids.length; k++) {
       const id = ids[k], S = new Float64Array(HSUB.length), C = new Float64Array(HSUB.length);
+      let up = 0;
       for (const d of sets) {
         const x = d.rows.get(id); if (!x) continue;
         let sx = 0, sxx = 0, n = 0;
         for (const a of d.by) for (const j of a) { sx += x[j]; sxx += x[j] * x[j]; n++; }
         const mean = sx / n, sd = Math.sqrt(Math.max(0, sxx / n - mean * mean)); if (!(sd > 0)) continue;
+        const m = d.by.map(a => a.length ? a.reduce((acc, j) => acc + (x[j] - mean) / sd, 0) / a.length : null);
+        const oth = others.filter(r => m[r] != null);
+        if (m[ti] != null && oth.length && oth.every(r => m[ti] > m[r])) up++;   // above every other subfield within this donor
         d.by.forEach((a, r) => { for (const j of a) { S[r] += (x[j] - mean) / sd; C[r]++; } });
       }
-      if (C[ti] && others.every(r => C[r])) means.set(id, HSUB.map((_, r) => S[r] / C[r]));
+      if (C[ti] && others.every(r => C[r])) { means.set(id, HSUB.map((_, r) => S[r] / C[r])); if (judged) agree.set(id, [up, judged]); }
       if (k % 4000 === 3999) { setBusy("Comparing hippocampal subfields…", k / ids.length); await new Promise(res => setTimeout(res, 0)); }
     }
     const margin = m => Math.min(...others.map(r => m[ti] - m[r]));
@@ -6137,7 +6280,7 @@ async function findSubfieldMarkers() {
     }
     pairs.sort((x, y) => y.v - x.v);
     const nm = id => shownName(symbolOf(id) ?? id), f = v => `${v >= 0 ? "+" : ""}${v.toFixed(2)}`;
-    expr.corr = { query: `${T} markers (hippocampus)`, all: P, ids: P.slice(0, LIST_PAGE), r: pos, keep: true };
+    expr.corr = { query: `${T} markers (hippocampus)`, all: P, ids: P.slice(0, LIST_PAGE), r: pos, agree, keep: true };
     searchBox.value = "";
     showProbeBox(expr.corr.query, expr.corr.ids);
     expr.chosen = new Set([P[0]]);
@@ -6146,7 +6289,11 @@ async function findSubfieldMarkers() {
     const cmp = others.map(r => HSUB[r]).join(", ");
     const msg = `${T} vs ${cmp} (${nR[ti]} ${T} samples; z within each donor's hippocampus). A+ (ribbon; numbers = smallest margin over any other subfield): ${P.slice(0, 8).map(id => `${nm(id)} ${f(pos.get(id))}`).join(", ")}. `
       + `B− (lower than every other subfield): ${N.slice(0, 8).filter(id => neg.get(id) > 0).map(id => `${nm(id)} ${f(neg.get(id))}`).join(", ") || "none"}. `
-      + `A+ B− pairs: ${pairs.slice(0, 6).map(p => `${nm(p.a)}+ ${nm(p.b)}− ${f(p.v)}`).join(", ") || "none better than single genes"}.`;
+      + `A+ B− pairs: ${pairs.slice(0, 6).map(p => `${nm(p.a)}+ ${nm(p.b)}− ${f(p.v)}`).join(", ") || "none better than single genes"}. `
+      + `After each margin: in how many donors the gene is above every other subfield within that donor. `
+      + (judged <= 1 ? "Only one donor has this subfield and another, so the list cannot show whether it repeats. " : "")
+      + (nR[ti] < 5 ? `Few ${T} samples (${nR[ti]}): treat the ranking as tentative. ` : "")
+      + `Probes never detected above background${withUnnamed ? "" : " and probes without a gene"} are left out.`;
     note.textContent = msg; setScaleNote(msg);
     setPanelOpen(false);
     if (document.body.classList.contains("ribbon-min")) setRibbonMin(false);
@@ -6280,7 +6427,7 @@ $e("repair-run").addEventListener("click", showRepairGenes);
 
 // ---------------------------------------------------------------- PCA / ICA of long genes
 // Genes: every protein-coding gene at least the given length (gene_lengths.tsv.gz) with Allen probes;
-// a gene's value per sample is the mean over its probes of the probe's z-score within the donor.
+// a gene's value per sample is its best probe's z-score within the donor (detected, most reproducible).
 // Samples: all samples of the loaded donors. PCA by randomised subspace iteration, then symmetric
 // FastICA (log cosh) on the whitened PC scores; both run in a worker, with progress in the busy bar.
 // Each component is added to every donor's rows as a computed probe (__PC1…, __IC1…) of sample
@@ -6314,6 +6461,9 @@ $e("comp-len").addEventListener("input", compCount);
 $e("comp-repair").addEventListener("change", compCount);
 $e("comp-group").addEventListener("toggle", e => { if (e.target.open) compCount(); });   // counted when the section opens
 const COMP_WORKER = `
+// A fixed random start (mulberry32, seed 1): the same genes and samples always give the same components
+let seed = 1;
+const rand = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const orth = (A, n, l) => {   // modified Gram-Schmidt on the l columns (column-major, length n each)
   for (let j = 0; j < l; j++) {
     const a = A.subarray(j * n, (j + 1) * n);
@@ -6344,7 +6494,7 @@ onmessage = ({ data: { X, n, p, dims } }) => {
   const Q = new Float64Array(n * l), Z = new Float64Array(p * l);
   const XO = (Om) => { Q.fill(0); for (let i = 0; i < n; i++) { const row = i * p; for (let j = 0; j < l; j++) { let s = 0; const o = j * p; for (let g = 0; g < p; g++) s += X[row + g] * Om[o + g]; Q[j * n + i] = s; } } };
   const XtQ = () => { Z.fill(0); for (let i = 0; i < n; i++) { const row = i * p; for (let j = 0; j < l; j++) { const q = Q[j * n + i]; if (!q) continue; const o = j * p; for (let g = 0; g < p; g++) Z[o + g] += X[row + g] * q; } } };
-  for (let t = 0; t < p * l; t++) Z[t] = Math.random() * 2 - 1;
+  seed = 1; for (let t = 0; t < p * l; t++) Z[t] = rand() * 2 - 1;
   XO(Z); orth(Q, n, l); tick("PCA");
   for (let it = 0; it < iters; it++) { XtQ(); orth(Z, p, l); tick("PCA"); XO(Z); orth(Q, n, l); tick("PCA"); }
   XtQ();   // Z = X^T Q (B^T), then B B^T = Z^T Z (l x l)
@@ -6363,7 +6513,7 @@ onmessage = ({ data: { X, n, p, dims } }) => {
   tick("ICA");
   // Symmetric FastICA (log cosh) at each dimension d, on the first d whitened components
   const fastica = d => {
-    let W = new Float64Array(d * d); for (let t = 0; t < d * d; t++) W[t] = Math.random() - 0.5;
+    let W = new Float64Array(d * d); for (let t = 0; t < d * d; t++) W[t] = rand() - 0.5;
     const decor = M => {   // (M M^T)^(-1/2) M
       const MM = new Float64Array(d * d); for (let a = 0; a < d; a++) for (let b = 0; b < d; b++) { let s = 0; for (let t = 0; t < d; t++) s += M[a * d + t] * M[b * d + t]; MM[a * d + b] = s; }
       const { val: ev, vec: V } = jacobi(MM, d), R = new Float64Array(d * d);
@@ -6422,11 +6572,12 @@ async function runComponents() {
     try { G = await compGenes(); } catch { note.textContent = "Could not read the gene length table."; return; }
     const genes = G.withProbes;
     if (genes.length < k + 1) { note.textContent = `Only ${genes.length} genes with probes${G.repair ? "" : " at this length: lower the threshold or"}${G.repair ? ": lower" : ""} the number of components.`; return; }
-    // Samples of the loaded donors (in donor order); per gene, the mean of its probes' within-donor z
+    // Samples of the loaded donors (in donor order); per gene, its best probe's within-donor z
     const donors = donorClouds.filter(c => expr.byDonor.has(c.userData.donor)).map(c => ({ d: c.userData.donor, n: c.userData.items.length }));
     const n = donors.reduce((a, d) => a + d.n, 0), p = genes.length, X = new Float32Array(n * p);
     for (let gi = 0; gi < p; gi++) {
-      const probes = (expr.bySymbol.get(genes[gi].sym) ?? []).filter(hasProbe);
+      // the gene's best probe (detected and most reproducible between donors; reannotate orders them)
+      const probes = (expr.bySymbol.get(genes[gi].sym) ?? []).filter(hasProbe).slice(0, 1);
       let off = 0;
       for (const { d, n: nd } of donors) {
         const rows = expr.byDonor.get(d), acc = new Float64Array(nd), cnt = new Uint16Array(nd);
@@ -6473,7 +6624,7 @@ async function runComponents() {
     showProbeBox(expr.corr.query, ids);
     autoZ(ids);
     applyColouring();
-    const msg = `PCA and FastICA of ${G.repair ? `${p.toLocaleString()} DNA repair genes (of ${G.total}; those with Allen probes)` : `${p.toLocaleString()} protein-coding genes at least ${G.L / 1000} kb long (of ${G.over.length.toLocaleString()} that long; those with Allen probes)`}, ${n.toLocaleString()} samples from ${donors.length} donor${donors.length > 1 ? "s" : ""}: ${k} PCs (the number before each is the % of variance explained; together ${(res.varExp.reduce((a, b) => a + b, 0) * 100).toFixed(1)}%), then a line and the ICs of ${dims.length > 1 ? `dimensions ${dims.join(", ")} pooled, ordered so components with similar sample scores sit together` : `dimension ${k}, most non-Gaussian first`}. Rows are sample scores; click one to show it on the brain.`;
+    const msg = `PCA and FastICA of ${G.repair ? `${p.toLocaleString()} DNA repair genes (of ${G.total}; those with Allen probes)` : `${p.toLocaleString()} protein-coding genes at least ${G.L / 1000} kb long (of ${G.over.length.toLocaleString()} that long; those with Allen probes)`}, ${n.toLocaleString()} samples from ${donors.length} donor${donors.length > 1 ? "s" : ""}, each gene by its best probe: ${k} PCs (the number before each is the % of variance explained; together ${(res.varExp.reduce((a, b) => a + b, 0) * 100).toFixed(1)}%), then a line and the ICs of ${dims.length > 1 ? `dimensions ${dims.join(", ")} pooled, ordered so components with similar sample scores sit together` : `dimension ${k}, most non-Gaussian first`}. Rows are sample scores; click one to show it on the brain.`;
     note.textContent = msg; setScaleNote(msg);
     setPanelOpen(false);
     if (document.body.classList.contains("ribbon-min")) setRibbonMin(false);

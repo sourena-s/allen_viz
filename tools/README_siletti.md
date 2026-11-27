@@ -133,7 +133,7 @@ The "Ncx clusters" view shows a section per supercluster and a row per cluster.
 
 ## Brain norm (brainref.py)
 
-`brainref.py` stores the per-gene mean and SD of the mean log1p(counts per 10k) across the 235 whole-brain units of `siletti_brain` (12 regions × superclusters). It writes `siletti_brainref.json.gz`.
+`brainref.py` stores, per gene, the whole-brain mean counts per 10k (CP10k) over all 3.37M nuclei: the 235 units of `siletti_brain` (12 regions × superclusters) weighted by their nuclei, donors pooled. It writes `siletti_brainref.json.gz`. (Regions therefore count by how many nuclei were sequenced in them: cerebral cortex 37%, spinal cord 0.7%.)
 
 In "Brain norm" mode the cells window shows each row's z-score against that reference, (row mean − brain mean) / brain SD. The squares use the Allen colour scale at a fixed size. This is the single-nucleus counterpart of the Allen z, which is standardised across a donor's whole-brain samples.
 
@@ -148,3 +148,26 @@ Raw (mean raw counts per nucleus) and Cell norm (counts per 10k) are the other t
   per unit, donor and gene: nuclei, share expressing, mean raw count, mean CP10k, shares with >= 2..128 counts.
   `donsplit.py` splits each into `assets/<file>_donor0..3.bin.gz` (one per donor, under GitHub's 100 MB limit);
   the page loads them on the first click on a count bar (the by-donor bar plots).
+
+## Finer linear means (`linfine.py`)
+
+The linear means (counts per 10k) were stored as a byte of each gene's maximum (256 even steps), so small means
+were rounded to 0 or to a few steps. `linfine.py` recomputes them exactly from the Census and stores them with a
+logarithmic byte code (header `"linCode": "log4096"`: value = lmax × ((1 + 4096)^(code/255) − 1) / 4096, steps of
+about 3% from 1/4096 of the maximum up). It rebuilds Siletti's supercluster and cluster labels per nucleus
+(`maps`), runs one pass over the 105 dissections (`pass`, resumable), and rewrites a table only if every unit's
+nuclei count matches its header (`write`). Covered: `siletti_hipamy`, `siletti_brain`, `siletti_ncx`,
+`siletti_clusters`, `siletti_ncxcl`. `siletti_custom` (re-clustered marker units) and `siletti_hpa` (Protein Atlas
+assignment) need their per-nucleus labels from `rc2.py` and `agg6.py`, which are not kept, so they keep the even
+code. The page decodes both codes (`linT` in `loadSingleCell`).
+
+## Other tables
+
+- `donorn.py` → `siletti_donorn.json.gz`: each unit's nuclei per donor (from the `_bnorm` files), for the donor
+  make-up in row tooltips and Diff.'s warning when the two sides come from different donors.
+- `probemeta.py` → `probe_meta.tsv.gz` (Allen probes): detection in the six donors (PACall), differential
+  stability between donors, and the probe re-annotation of Arnatkeviciute et al. (2019).
+- `corrmni.py` adds the corrected (nonlinear) MNI coordinates of alleninf to `SampleAnnot_all.csv`.
+- `genetables.py` rebuilds `hgnc_aliases.tsv.gz` and `gene_lengths.tsv.gz` from the HGNC complete set and UCSC's
+  hg38 ncbiRefSeq (without `--write` it compares with the current tables: newer releases change a few hundred
+  alias rows and lengths by a few kb).
